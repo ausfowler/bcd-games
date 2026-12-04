@@ -4,7 +4,7 @@
 # Added 2026-11-02. Includes work from BCD by thebcd69.
 """MCD Cloud (app/MCDCloud: OpenNOW's GeForce NOW engine as a Swift package) is wired in as built:
 
-  1. The package: Swift 5 tools (OpenNOW builds in Swift 5 mode), iOS 17, one library product
+  1. The package: Swift 5 tools (OpenNOW builds in Swift 5 mode), iOS 18 (the app's own oldest, as a string), one library product
      "MCDCloud" over OpenSSL, usrsctp and WebRTC binary targets, each an iPhone-only xcframework.
   2. The vendored sources match UPSTREAM.md: every patch tools/mcd-cloud-vendor.py lists is in, the
      only @main is OpenNOW's own under #if OPENNOW_STANDALONE_APP, and nothing writes Documents.
@@ -37,10 +37,10 @@ def check(cond, what):
 
 
 manifest = (PKG / "Package.swift").read_text()
-check(manifest.startswith("// swift-tools-version:5.9") and ".iOS(.v17)" in manifest
+check(manifest.startswith("// swift-tools-version:5.9") and '.iOS("18.0")' in manifest
       and '.library(name: "MCDCloud", targets: ["MCDCloud"])' in manifest
       and all(f'.binaryTarget(name: "{n}", path: "Frameworks/{n}.xcframework")' in manifest for n in ("OpenSSL", "usrsctp", "WebRTC")),
-      "the package: Swift 5 tools, iOS 17, the MCDCloud library over three binary targets")
+      "the package: Swift 5 tools, iOS 18, the MCDCloud library over three binary targets")
 for name in ("OpenSSL", "usrsctp", "WebRTC"):
     xc = PKG / "Frameworks" / f"{name}.xcframework"
     slices = sorted(p.name for p in xc.iterdir() if p.is_dir())
