@@ -172,7 +172,19 @@ qte = (ROOT / 'app' / 'MCDCloud' / 'Sources' / 'MCDCloud' / 'OpenNOW' / 'QueueTr
 check('time.timeIntervalSinceReferenceDate <= last.time.timeIntervalSinceReferenceDate' in qte and 'time <= last.time' not in qte,
       "MCD Cloud's queue estimate compares seconds, not Date's <= (new in iOS 27.2: its thunk calls NULL on a beta that lacks it)")
 pkg = (ROOT / 'app' / 'MCDCloud' / 'Package.swift').read_text()
-check('platforms: [.iOS(.v18)]' in pkg, "MCD Cloud's package asks for the app's own oldest iOS, 18 (no back-deploy thunks for iOS 18 APIs)")
+tools = re.match(r'// swift-tools-version:\s*(\d+)\.(\d+)', pkg)
+check('platforms: [.iOS("18.0")],' in pkg and tools and (int(tools.group(1)), int(tools.group(2))) == (5, 9),
+      "MCD Cloud's package asks for the app's own oldest iOS, 18, as a string (.v18 needs tools 6.0; the manifest is 5.9)")
+swift = shutil.which('swift')
+if swift:
+    dumped = subprocess.run([swift, 'package', 'dump-package', '--package-path', str(ROOT / 'app' / 'MCDCloud')], capture_output=True, text=True)
+    ios = [p for p in (json.loads(dumped.stdout).get('platforms', []) if dumped.returncode == 0 else []) if p.get('platformName') == 'ios']
+    check(dumped.returncode == 0 and ios and ios[0].get('version') == '18.0',
+          "swift reads MCD Cloud's manifest (what Xcode resolves first; build #52 stopped there) and finds iOS 18.0", dumped.stderr[-1500:])
+elif '--require-swift' in sys.argv:
+    check(False, 'swift is required (--require-swift) to read MCD Cloud\'s manifest')
+else:
+    print("SKIP: no swift here to read MCD Cloud's manifest; the pre-flight does")
 weak = (ROOT / 'tools' / 'check-weak-libsystem.py').read_text()
 check(weak.count('"MCD: ') == 2 and '"_aligned_alloc": "MCD: iOS 13; the app needs iOS 18' in weak,
       "check-weak-libsystem.py knows MCD's two, each with its reason (WebRTC's aligned_alloc, withTaskGroup's iOS 18 thunk)")

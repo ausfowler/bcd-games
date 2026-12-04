@@ -16,8 +16,10 @@ import PackageDescription
 
 let package = Package(
     name: "MCDCloud",
-    platforms: [.iOS(.v18)],   // MCD (2026-12-04): the app's own oldest iOS; at 17 Swift added back-deploy thunks for iOS 18 APIs
-                               // (withTaskGroup(...isolation:)) that BCD's tools/check-weak-libsystem.py refuses
+    // MCD (2026-12-04): the app's own oldest iOS; at 17 Swift added back-deploy thunks for iOS 18 APIs (withTaskGroup(...isolation:))
+    // that BCD's tools/check-weak-libsystem.py refuses. A string: .v18 needs tools 6.0, and this manifest is 5.9 (build #52 could not
+    // resolve the package with .v18); tools 6.0 would also turn on Swift 6's strict concurrency for all of MCD Cloud.
+    platforms: [.iOS("18.0")],
     products: [
         .library(name: "MCDCloud", targets: ["MCDCloud"]),
     ],
