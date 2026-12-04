@@ -12,8 +12,12 @@
      an id no bundled profile has, the four hooks in BCDTheme.swift, the Xcode project and BCD's theme check building it.
   3. With swiftc: the real store with no bundle (as here) starts on Claw Deck, lists it first, and goes back to it when the
      chosen profile is deleted; MCDTheme.profile passes validated().
+  4. Two BCD 0.1.724 build steps a build from an empty cache stops at (MCD build #50): opengl32-optin.dll, refused because BCD's
+     round-707 patch had changed dlls/opengl32 earlier in the build (tools/mcd-opengl32-tree.py, tried on a real git tree here),
+     and dxcompiler-optin.dll, whose regenerated DxilConstants.h differed from DXC's with the runner's clang-format.
 """
 from pathlib import Path
+import importlib.util
 import json
 import re
 import shutil
@@ -124,6 +128,42 @@ elif '--require-swift' in sys.argv:
     check(False, 'swiftc is required (--require-swift)')
 else:
     print('SKIP: no swiftc here; the pre-flight runs this with --require-swift')
+
+# 4. Two BCD 0.1.724 build steps that stopped MCD build #50 from an empty cache (2026-12-04).
+extra = (ROOT / 'tools' / 'build-wine-extra-dlls.sh').read_text()
+hook = extra.index('MCD_GL_NULL_SYNC=""')
+ogl = extra.index('if [ -n "$OGL" ]; then\n    og=')
+back = extra.index('if [ -n "$MCD_GL_NULL_SYNC" ]; then')
+check(hook < ogl < back and 'python3 "$R/tools/mcd-opengl32-tree.py" "$R/wine"; then\n    git -C "$R/wine" checkout -- dlls/opengl32/unix_private.h && MCD_GL_NULL_SYNC=1' in extra
+      and 'python3 "$R/tools/patch-wine-gl-null-sync.py" "$R/wine" || exit 1' in extra[back:back + 200]
+      and 'git -C "$R/wine" diff --quiet -- dlls/opengl32 && grep -q "ios_wow_host_ptr"' in extra,
+      "opengl32-optin.dll: BCD's own guard kept; before it the round-707 patch alone is undone for this DLL, after it applied again")
+with tempfile.TemporaryDirectory(prefix='mcd-gl-') as d:
+    w = Path(d)
+    git = lambda *a: subprocess.run(['git', '-C', str(w), *a], capture_output=True, text=True, check=True)
+    git('init', '-q'); git('config', 'user.email', 'x@x'); git('config', 'user.name', 'x')
+    spec = importlib.util.spec_from_file_location('null_sync', ROOT / 'tools' / 'patch-wine-gl-null-sync.py')
+    ns = importlib.util.module_from_spec(spec); spec.loader.exec_module(ns)
+    (w / 'dlls' / 'opengl32').mkdir(parents=True)
+    (w / ns.REL).write_text('#include "x.h"\nstruct ios_wow_host_ptr;\n' + ns.OLD + '/* end */\n')
+    (w / 'dlls' / 'opengl32' / 'wgl.c').write_text('int x;\n')
+    git('add', '-A'); git('commit', '-q', '-m', 'pin')
+    tree = lambda: subprocess.run([sys.executable, str(ROOT / 'tools' / 'mcd-opengl32-tree.py'), str(w)], capture_output=True).returncode
+    clean = tree()
+    subprocess.run([sys.executable, str(ROOT / 'tools' / 'patch-wine-gl-null-sync.py'), str(w)], capture_output=True, check=True)
+    patched = tree()
+    (w / 'dlls' / 'opengl32' / 'wgl.c').write_text('int y;\n')
+    other_file = tree()
+    git('checkout', '--', 'dlls/opengl32/wgl.c')
+    (w / ns.REL).write_text((w / ns.REL).read_text() + '/* more */\n')
+    more_in_header = tree()
+    check(clean == 1 and patched == 0 and other_file == 1 and more_in_header == 1,
+          'mcd-opengl32-tree.py: yes for the round-707 patch alone; no for a clean tree, another file or more in the header',
+          f'clean {clean}, patched {patched}, other file {other_file}, more {more_in_header}')
+dxc = (ROOT / 'tools' / 'build-dxcompiler.sh').read_text()
+common = dxc[dxc.index('COMMON=('):dxc.index('cmake -S')]
+check('-DHLSL_DISABLE_SOURCE_GENERATION=ON)' in common,
+      "dxcompiler-optin.dll: DXC builds from its own generated sources (both configures), not regenerated with the runner's clang-format")
 
 if failures:
     raise SystemExit(f'{failures} check(s) failed')

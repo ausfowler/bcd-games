@@ -547,6 +547,13 @@ fi
 # fork's change; stripped like the kernelbase variant and padded to at least SizeOfImage + 0x10000 like the other extra DLLs; verified (the
 # shipped DLL's machine and exports, not based at 0x7a800000) before it ships. Its delay import of glu32 stays, as in the shipped file. The
 # objects are removed afterwards (wine/build-arm64ec is cached).
+# MCD (Mobile Claw Deck, 2026-12-03): BCD 0.1.724 patches dlls/opengl32/unix_private.h earlier in the build (patch-wine-gl-null-sync.py,
+# for the unix side, already compiled by now), so the check below found the tree changed and shipped no opengl32-optin.dll. When that
+# patch is the only change (tools/mcd-opengl32-tree.py), the pinned header is put back for this DLL and the patch applied again after it.
+MCD_GL_NULL_SYNC=""
+if [ -n "$OGL" ] && ! git -C "$R/wine" diff --quiet -- dlls/opengl32 && python3 "$R/tools/mcd-opengl32-tree.py" "$R/wine"; then
+    git -C "$R/wine" checkout -- dlls/opengl32/unix_private.h && MCD_GL_NULL_SYNC=1
+fi
 if [ -n "$OGL" ]; then
     og="$B/dlls/opengl32/arm64ec-windows/opengl32.dll"
     og_tmp="$SHIP/opengl32-optin.dll.tmp"
@@ -578,6 +585,9 @@ PY
         echo "::warning::wine/dlls/opengl32 differs from the pin or lacks the fork's winios change; opengl32-optin.dll not built"
     fi
     rm -f "$og" "$B"/dlls/opengl32/arm64ec-windows/*.o
+fi
+if [ -n "$MCD_GL_NULL_SYNC" ]; then   # MCD: the round-707 patch back, as the rest of the build left it
+    python3 "$R/tools/patch-wine-gl-null-sync.py" "$R/wine" || exit 1
 fi
 # madeira-bcd: setupapi-optin.dll (see SDL above), from the restored tree. Stripped the way
 # build/wine-pe/build-modules.sh strips the shipped one (--strip-debug), padded to at least SizeOfImage
