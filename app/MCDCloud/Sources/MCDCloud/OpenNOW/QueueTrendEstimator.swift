@@ -65,7 +65,9 @@ struct QueueTrendEstimator: Equatable {
     /// exactly the signal the stall detector needs.
     mutating func record(position: Int, at time: Date = Date()) {
         guard position >= 0, time.timeIntervalSinceReferenceDate.isFinite else { return }
-        if let last = samples.last, time <= last.time { return }
+        // MCD (2026-12-04): the seconds, not Date's <= (new in iOS 27.2; its back-deploy thunk calls NULL on a 27.2 beta that lacks it,
+        // as BCD 0.1.712 crashed; tools/check-weak-libsystem.py). The same comparison the thunk's own fallback makes.
+        if let last = samples.last, time.timeIntervalSinceReferenceDate <= last.time.timeIntervalSinceReferenceDate { return }
         if let last = samples.last, last.position == position, time.timeIntervalSince(last.time) < 5 {
             // Poll cadence can be faster than the queue changes. Collapse the noise.
             return

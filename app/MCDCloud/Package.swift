@@ -16,7 +16,8 @@ import PackageDescription
 
 let package = Package(
     name: "MCDCloud",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS(.v18)],   // MCD (2026-12-04): the app's own oldest iOS; at 17 Swift added back-deploy thunks for iOS 18 APIs
+                               // (withTaskGroup(...isolation:)) that BCD's tools/check-weak-libsystem.py refuses
     products: [
         .library(name: "MCDCloud", targets: ["MCDCloud"]),
     ],

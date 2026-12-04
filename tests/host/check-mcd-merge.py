@@ -15,6 +15,8 @@
   4. Two BCD 0.1.724 build steps a build from an empty cache stops at (MCD build #50): opengl32-optin.dll, refused because BCD's
      round-707 patch had changed dlls/opengl32 earlier in the build (tools/mcd-opengl32-tree.py, tried on a real git tree here),
      and dxcompiler-optin.dll, whose regenerated DxilConstants.h differed from DXC's with the runner's clang-format.
+  5. BCD's weak-import check on MCD's code (MCD build #51): MCD Cloud compares dates by their seconds, its package asks for iOS 18,
+     and the two safe imports it adds are listed with their reasons.
 """
 from pathlib import Path
 import importlib.util
@@ -164,6 +166,16 @@ dxc = (ROOT / 'tools' / 'build-dxcompiler.sh').read_text()
 common = dxc[dxc.index('COMMON=('):dxc.index('cmake -S')]
 check('-DHLSL_DISABLE_SOURCE_GENERATION=ON)' in common,
       "dxcompiler-optin.dll: DXC builds from its own generated sources (both configures), not regenerated with the runner's clang-format")
+
+# 5. BCD's weak-import check (tools/check-weak-libsystem.py) on MCD's own code (MCD build #51, 2026-12-04).
+qte = (ROOT / 'app' / 'MCDCloud' / 'Sources' / 'MCDCloud' / 'OpenNOW' / 'QueueTrendEstimator.swift').read_text()
+check('time.timeIntervalSinceReferenceDate <= last.time.timeIntervalSinceReferenceDate' in qte and 'time <= last.time' not in qte,
+      "MCD Cloud's queue estimate compares seconds, not Date's <= (new in iOS 27.2: its thunk calls NULL on a beta that lacks it)")
+pkg = (ROOT / 'app' / 'MCDCloud' / 'Package.swift').read_text()
+check('platforms: [.iOS(.v18)]' in pkg, "MCD Cloud's package asks for the app's own oldest iOS, 18 (no back-deploy thunks for iOS 18 APIs)")
+weak = (ROOT / 'tools' / 'check-weak-libsystem.py').read_text()
+check(weak.count('"MCD: ') == 2 and '"_aligned_alloc": "MCD: iOS 13; the app needs iOS 18' in weak,
+      "check-weak-libsystem.py knows MCD's two, each with its reason (WebRTC's aligned_alloc, withTaskGroup's iOS 18 thunk)")
 
 if failures:
     raise SystemExit(f'{failures} check(s) failed')

@@ -38,9 +38,12 @@ KNOWN = {
     "_pthread_mutexattr_init": "always present; Mesa declares its pthread use weak",
     "_pthread_mutexattr_settype": "always present; Mesa declares its pthread use weak",
     "_pthread_mutexattr_destroy": "always present; Mesa declares its pthread use weak",
+    "_aligned_alloc": "MCD: iOS 13; the app needs iOS 18 (WebRTC.framework, MCD Cloud's prebuilt streaming library, built for an older iOS)",
 }
 KNOWN_BACKDEPLOY = {
     "_$sScg4next9isolationxSgScA_pSgYi_tYaKFTwb": "ThrowingTaskGroup.next(isolation:), asks for iOS 18; the app needs iOS 18",
+    "_$ss13withTaskGroup2of9returning9isolation4bodyq_xm_q_mScA_pSgYiq_ScGyxGzYaXEtYas8SendableRzr0_lFTwb":
+        "MCD: withTaskGroup(of:returning:isolation:body:), asks for iOS 18; the app needs iOS 18 (MCD Cloud's package now says 18 too)",
 }
 LIBS = ("libSystem", "libc++", "libobjc")
 LINE = re.compile(r"^\s*(?:0x[0-9A-Fa-f]+\s+)?(\S+)\s+\[weak-import\]\s+\(from ([^)]+)\)")
