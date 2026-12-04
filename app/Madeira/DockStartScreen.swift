@@ -248,6 +248,10 @@ enum DockStartStatus {
         if fields["launch-option-missing"] != nil || fields["launch-option-invalid"] != nil {
             return "Steam won't accept this game's launch option."
         }
+        // Night round 2026-11-11 (T1 S7; Counter-Strike 2 G7B80A): error 19 is "the game needs an update", and nothing may be installing it.
+        if fields["launch-update-wait"] != nil && fields["launch-update-ready"] == nil && fields["launch-client-error"] == "19" {
+            return "Steam says this game needs an update before it can start. If nothing is downloading, open the game's page, check for an update and install it, then play again."
+        }
         if fields["launch-update-wait"] != nil && fields["launch-update-ready"] == nil {
             return "Waiting for Steam to install content this game needs. The game will start after that…"
         }
@@ -267,6 +271,11 @@ enum DockStartStatus {
         if fields["session-offline-listed"] == "1" { return "No connection, but Steam's saved data includes this game's license. Starting the game…" }
         if fields["session-offline-logon-result"] == "1" || fields["session-offline-logon-retry"] == "1" {
             return "Signed in offline with Steam's saved sign-in. Checking this game's license…"
+        }
+        // Round 668 (A1, merge N049): the host writes Valve's answer to "may this account log on offline?" (madeira-dock session.c); only 1
+        // starts the offline sign-in, any other answer keeps the host waiting for the connection.
+        if fields["session-offline-requested"] == nil, let answer = fields["session-offline-fallback"], answer != "1" {
+            return "Steam's client can't reach Steam's servers and has no saved sign-in for an offline start. Still waiting for the connection; a VPN, a content filter or a DNS profile can block Steam."
         }
         if fields["session-offline-requested"] != nil || fields["session-offline-fallback"] != nil {
             return "You're offline. Asking Steam for an offline sign-in…"

@@ -72,13 +72,14 @@ written = [app / 'BCDEA/BCDEAMachine.swift', app / 'BCDEA/BCDEAMachineLive.swift
            app / 'BCDStores/BCDStoreCards.swift']
 project = (app.parent / 'Madeira.xcodeproj/project.pbxproj').read_text()
 
-# Madeira's own files that BCD did not change are Madeira's, byte for byte (Madeira 5fda6a0, v0.2.0).
+# Madeira's own files that BCD did not change are Madeira's, byte for byte (Madeira 5fda6a0, v0.2.0; EADownloader.swift at 6ec82989, upstream #594's
+# autorelease pool for repair reads, build 669).
 verbatim = {
-    'SwiftEA/EADownloader.swift': '0b68e329b552918d59afa4d6aa636edf07109f00cb473b3eca84cd171b5317d3',
+    'SwiftEA/EADownloader.swift': 'f6a18811ac1efeba569906861d97f2e2b0bf715bfce010228ecf114544ec8b12',
     'SwiftEA/EALicense.swift': 'd223083b0f1d7daff2ff035bce3cc5bb1632a4e7626862548cdb300202cc7686',
 }
 for name, digest in verbatim.items():
-    require(hashlib.sha256((app / name).read_bytes()).hexdigest() == digest, f'{name}: byte for byte Madeira\'s (5fda6a0)')
+    require(hashlib.sha256((app / name).read_bytes()).hexdigest() == digest, f'{name}: byte for byte Madeira\'s (5fda6a0 / 6ec82989)')
 
 for name in madeira_files + ['EARegistry.swift']:
     path = ea_dir / name
@@ -147,7 +148,8 @@ for needle in ('eaChanges,', 'eaAppeared()', 'eaBecameActive()', 'eaMerge(&games
                'if ea(.pause, id) { return }', 'if ea(.resume, id) { return }', 'if ea(.cancel, id) { return }',
                'if eaAccountAction(signIn: true, front) { return }', 'if eaAccountAction(signIn: false, front) { return }', 'eaRefresh()'):
     require(needle in store, f'BCDLiveStore: {needle}')
-require('case steam, epic, gog, itch, ea, local' in (app / 'BCDStore.swift').read_text() and 'case .ea: return "EA games"' in (app / 'BCDStore.swift').read_text(),
+require(re.search(r'case steam, epic, gog, itch, ea(, amazon)?, local', (app / 'BCDStore.swift').read_text()) is not None   # Porthole port, item 13
+        and 'case .ea: return "EA games"' in (app / 'BCDStore.swift').read_text(),
         'BCDStoreFront: ea')
 views = (app / 'BCDEA/BCDEAViews.swift').read_text()
 require('MadeiraConfig.set("env.BCD_EA", on ? "1" : nil)' in views, 'the switch writes env.BCD_EA (removed when off)')
@@ -334,7 +336,11 @@ struct Checks {
         lines["env.MADEIRA_FEX_CPUID_CLASSIC"] = "1"
         require(choice().classicCPUID && BCDEAMachine.classicEDXBits == 0xC, "env.MADEIRA_FEX_CPUID_CLASSIC = 1: DE and PSE (EDX bits 2 and 3)")
         lines["env.MADEIRA_FEX_CPUID_CLASSIC"] = "2"
-        require(!choice().classicCPUID, "any other value: plain")
+        require(choice().classicCPUID, "env.MADEIRA_FEX_CPUID_CLASSIC = 2: the same two bits of leaf 1 (and 1 GB pages in leaf 0x80000001, which the hash does not read)")
+        for other in ["3", "0", "11", "22", "yes", ""] {
+            lines["env.MADEIRA_FEX_CPUID_CLASSIC"] = other
+            require(!choice().classicCPUID, "any other value (\(other)): plain")
+        }
 
         // Dates from numbers: no ICU date formatter in the app (EAClock), the same answers as ISO8601DateFormatter's on the texts a licence has.
         let moment = Date(timeIntervalSince1970: 1793881845)

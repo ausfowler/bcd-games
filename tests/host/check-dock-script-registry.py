@@ -82,6 +82,8 @@ import Glibc
 #else
 import Darwin
 #endif
+// round 669: DockInstallers.inside reads the external folders opened this launch (ExternalDrives.swift)
+enum ExternalDrives { nonisolated(unsafe) static var openedRoots: [(name: String, path: String)] = [] }
 enum SteamSignIn {
     static func flag(_ name: String, default fallback: Bool) -> Bool { getenv(name).map { String(cString: $0) != "0" } ?? fallback }
 }
@@ -243,6 +245,7 @@ let script = """
 
         // ---- the switch
         let base = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("dock-script-registry-\(getpid())")
+        try? FileManager.default.removeItem(at: base)   // start empty: exit() skips defer, so a folder with a reused process id may be left
         defer { try? FileManager.default.removeItem(at: base) }
         let cfg = base.appendingPathComponent("game.cfg")
         unsetenv("MADEIRA_DOCK_SCRIPT_REGISTRY")

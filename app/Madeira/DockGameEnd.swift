@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright 2026 thebcd69 (BCD)
 // BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+// Portions copyright 2026 Russell Barton: code taken from https://github.com/thebcd69/bcd-games (pull request #46 by rbarton124)
+// under GPL-3.0-or-later with the Madeira Converter Exception and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 
 import Foundation
 
@@ -29,6 +31,10 @@ import Foundation
 // screen (Brotato, Until Then, Darksiders II, Shadow of Mordor ... showed their own error box and left: QQ0BEX and about
 // 40 Dock logs), ends the session under all the other conditions above. `rendered` says whether frames were drawn;
 // env.MADEIRA_DOCK_SHORT_EXIT_END = 0 turns the exception off (the library then passes rendered = true).
+// Night round 2026-11-11 (G2 S11 / T2 S-IS1, Black Mesa 8V90T6 and The Binding of Isaac CMXRG6): the same exception for ANY status
+// that is not an error status already: Valve's crash handler ends a Source game with exit code 1 after its dump (17 s, 2 frames),
+// and Isaac left with 0x58203a6e after 14 s without a frame; both sat on a dead picture until the player quit. Exit code 3, what the C
+// runtime's abort() and Unreal's crash handler end with (Meccha Chameleon F4WD9B, 13 archive logs), is an error status now (isCrash).
 // A launch the host reported as failed, with no game process, is the second rule below (round 580).
 
 /// One process of the session, as the engine's process table reports it.
@@ -43,6 +49,9 @@ struct DockProcess: Equatable {
     /// Seconds since it ended / how long it lived, for a process that ended.
     var endedAgo: Double = 0
     var lived: Double = 0
+    /// Round 668 (G2 S3; Enshrouded): this process started a crash uploader before it ended (the engine's helper field has 4 added):
+    /// it is the one that crashed, whatever its exit code (Enshrouded's crash handler ends the game with 42).
+    var crashReported: Bool = false
 
     /// The file name, lower case: what the user's log line says (never the folder).
     var fileName: String {
@@ -88,9 +97,12 @@ enum DockGameEndRules {
     /// negative exit code (-1). Exit code 0 and plain small codes are not: a game may end with 1 after a quit.
     /// Round 630 (agent G3 S19; RVW5FD and four older logs): Wine's EXCEPTION_WINE_STUB, the end after "wine: Call from ... to
     /// unimplemented function X, aborting".
+    /// Night round 2026-11-11 (G7 S2; Meccha Chameleon F4WD9B, 13 archive Dock logs end a process with 3 and have launch-game-ended=1
+    /// but no [dock-game-end]): 3 is the exit code of the C runtime's abort() and of Unreal's crash handler, a failure and not a quit.
     static let wineStubStatus: UInt32 = 0x8000_0100
+    static let abortStatus: UInt32 = 3
     static func isCrash(_ status: UInt32) -> Bool {
-        status & 0xC000_0000 == 0xC000_0000 || status == 0x8000_0003 || status == wineStubStatus
+        status & 0xC000_0000 == 0xC000_0000 || status == 0x8000_0003 || status == wineStubStatus || status == abortStatus
     }
 
     enum Verdict: Equatable {
@@ -100,6 +112,8 @@ enum DockGameEndRules {
         case wait(status: UInt32, file: String, why: String)
         /// The game is over and ended with this status.
         case end(status: UInt32, file: String, lived: Double)
+        /// The game quit normally and the Dock host crashed during shutdown.
+        case cleanExitAfterHostCrash(file: String, lived: Double)
     }
 
     /// Valve's shared folder beside the client's own ("C:\Program Files (x86)\Common Files\Steam\", where its service
@@ -141,8 +155,14 @@ enum DockGameEndRules {
         }
         guard let last else { return .none }
         // Round 625 (N-S18): it closed by itself with 0, soon, having drawn nothing (its own error box, then exit).
-        let shortCleanExit = !rendered && last.status == 0 && last.lived < shortExitSeconds
-        guard anyStatus || isCrash(last.status) || shortCleanExit else { return .none }
+        // Night round 2026-11-11 (G2 S11, T2 S-IS1): with any status, not only 0: a crash handler's exit code 1 (Black Mesa), an odd code of
+        // the game's own (Isaac, 0x58203a6e). The other conditions below are unchanged: nothing of the game runs, the host finished.
+        let shortCleanExit = !rendered && last.lived < shortExitSeconds
+        let ordinaryEnd = anyStatus || isCrash(last.status) || last.crashReported || shortCleanExit
+        // madeira-bcd 2026-11-29 (43K3DK): a clean game exit can leave the desktop open when the Dock host crashes.
+        let cleanExitAfterHostCrash = !ordinaryEnd && rendered && last.status == 0 && last.lived >= shortExitSeconds
+            && running == 0 && hostCrashedAfterGame(table, gameEndedAgo: last.endedAgo, grace: grace)
+        guard ordinaryEnd || cleanExitAfterHostCrash else { return .none }
         func wait(_ why: String) -> Verdict { .wait(status: last.status, file: last.fileName, why: why) }
         if !table.complete { return wait("table-incomplete") }
         if table.untracked > 0 { return wait("untracked-process") }
@@ -151,15 +171,57 @@ enum DockGameEndRules {
         let state = host()
         if !state.gameRan { return wait("host-never-saw-the-game-run") }
         if !state.gameOver { return wait("host-still-counts-the-game") }
-        if !state.finished { return wait("host-not-finished") }
+        if cleanExitAfterHostCrash {
+            if state.finished { return .none }
+            return .cleanExitAfterHostCrash(file: last.fileName, lived: last.lived)
+        }
+        if !state.finished && !hostCrashed(table) { return wait("host-not-finished") }
         return .end(status: last.status, file: last.fileName, lived: last.lived)
+    }
+
+    /// Round 668 (G2 S2; Enshrouded 0GS36Y 9DE6YV A0BJFQ WF49CA 7Q88YK, Exo7 2KWYNH, Dressmaker: 16 archive logs of build 665): after a
+    /// game ended badly, Valve's client crashed the Dock host while it shut down (its tier0 unregistered a device notification twice:
+    /// sechost.dll+0x18098), before the host wrote `probe-result`, so the session waited for a report that would never come. A host
+    /// that is gone with an error status (c0000005) and does not run again has finished as far as the session is concerned. A host
+    /// that ended cleanly always writes its report first, so it is not asked about here; one that still runs keeps the wait.
+    static let dockHostFile = "dockhost.exe"
+    static func hostCrashed(_ table: DockProcessTable) -> Bool {
+        let hosts = table.processes.filter { $0.fileName == dockHostFile }
+        return !hosts.isEmpty && !hosts.contains(where: { $0.running }) && hosts.contains(where: { isCrash($0.status) })
+    }
+
+    /// For a clean game exit, require the most recent system Dock host to have crashed after the game ended.
+    /// The grace time also covers a restart of the host.
+    private static func hostCrashedAfterGame(_ table: DockProcessTable, gameEndedAgo: Double, grace: Double) -> Bool {
+        let systemHost = "c:\\windows\\system32\\" + dockHostFile
+        let hosts = table.processes.filter { SteamLaunchScene.path($0.path) == systemHost }
+        guard !hosts.contains(where: { $0.running }),
+              let last = hosts.min(by: { $0.endedAgo < $1.endedAgo }) else { return false }
+        return isCrash(last.status) && last.endedAgo >= grace && last.endedAgo <= gameEndedAgo
+    }
+
+    /// The words the player sees when a program ended the session by closing within `shortExitSeconds` without a picture (not an error
+    /// status). Exit code 0 keeps its round 625 words; another code names itself and the crash reporter that may have ended it.
+    static func shortExitWords(file: String, lived: Double, status: UInt32) -> String {
+        if status == 0 {
+            return "\(file) closed by itself \(Int(lived)) seconds after it started, before it showed a picture. If it showed a message, that is the reason."
+        }
+        return "\(file) closed \(Int(lived)) seconds after it started, before it showed a picture (exit code 0x\(String(status, radix: 16))). "
+            + "It may have stopped itself, or its own crash reporter closed it. If it showed a message, that is the reason."
     }
 
     /// Round 626 (agent P S11): Rockstar's Games Launcher, its service and Social Club live under C:\Program Files\Rockstar Games\
     /// (or the x86 folder) and stay resident after the game closes. Consulted only after the player's Close (`anyStatus`).
+    /// madeira-bcd: so does Ubisoft Connect's client (upc.exe, UplayService.exe, UplayWebCore.exe, UbisoftGameLauncher.exe), but only the
+    /// programs directly in its folder: the games the client installs itself live below it (...\Ubisoft Game Launcher\games\<game>\).
     static func isResidentLauncher(_ image: String) -> Bool {
         let p = SteamLaunchScene.path(image)
-        return p.hasPrefix("c:\\program files\\rockstar games\\") || p.hasPrefix("c:\\program files (x86)\\rockstar games\\")
+        if p.hasPrefix("c:\\program files\\rockstar games\\") || p.hasPrefix("c:\\program files (x86)\\rockstar games\\") { return true }
+        for folder in ["c:\\program files (x86)\\ubisoft\\ubisoft game launcher\\", "c:\\program files\\ubisoft\\ubisoft game launcher\\"]
+        where p.hasPrefix(folder) {
+            return !p.dropFirst(folder.count).contains("\\")
+        }
+        return false
     }
 
     /// Round 631 (round 630 agent R S2; GTA V Legacy GJDXG6: the Launcher crashed at the game's exit, PlayGTAV.exe waited on its box, and
@@ -236,12 +298,12 @@ enum DockGameEndRules {
             switch f.first ?? "" {
             case "R" where f.count == 4:
                 guard let helper = Int(f[1]), Double(f[2]) != nil else { table.complete = false; continue }
-                table.processes.append(DockProcess(path: f[3], helper: helper != 0, running: true))
+                table.processes.append(DockProcess(path: f[3], helper: helper & 1 != 0, running: true, crashReported: helper & 4 != 0))
             case "E" where f.count == 6:
                 guard let helper = Int(f[1]), let status = UInt32(f[2], radix: 16),
                       let ago = Double(f[3]), let lived = Double(f[4]) else { table.complete = false; continue }
-                table.processes.append(DockProcess(path: f[5], helper: helper != 0, running: false, status: status,
-                                                   endedAgo: ago, lived: lived))
+                table.processes.append(DockProcess(path: f[5], helper: helper & 1 != 0, running: false, status: status,
+                                                   endedAgo: ago, lived: lived, crashReported: helper & 4 != 0))
             case "U" where f.count == 2:
                 table.untracked = Int(f[1]) ?? 1
             default:

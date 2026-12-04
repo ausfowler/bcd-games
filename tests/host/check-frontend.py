@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Portions copyright 2026 Russell Barton: code taken from https://github.com/thebcd69/bcd-games (pull request #46 by rbarton124)
+# under GPL-3.0-or-later with the Madeira Converter Exception and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 """Library front end: launch profiles, controller navigation and the session
 exit report.
 
@@ -50,6 +52,7 @@ server = (root / 'build/ntdll-unix/server_ios.c').read_text()
 content = (root / 'app/Madeira/ContentView.swift').read_text()
 gamepad = (root / 'app/Madeira/GamepadInput.swift').read_text()
 fps = (root / 'app/Madeira/ProMotionIntent.swift').read_text()
+config = (root / 'app/Madeira/MadeiraConfig.swift').read_text()
 shim = (root / 'app/Madeira/IOSDisplayShim.m').read_text()
 failures = []
 
@@ -92,8 +95,11 @@ final class PassthroughSubject<Output, Failure: Error> {
 enum BCDFEXPresets { static func current(_ values: [String: String]) -> String { "" } }
 enum MadeiraConfig {
     static var values: [String: String] = [:]   // stands in for bcd.cfg
+    static var gameValues: [String: String] = [:]
     static func flag(_ name: String, fallback: Bool = true) -> Bool { fallback }
     static func get(_ key: String) -> String? { values[key] }
+    static func gameValue(_ key: String) -> String? { gameValues[key] }
+''' + block(config, '    static func parse(_ text: String) -> [String: String] {') + r'''
     static func bool(_ key: String, default dflt: Bool = false) -> Bool { values[key].map { ["1", "on", "true", "yes"].contains($0) } ?? dflt }
     @discardableResult static func set(_ key: String, _ value: String?) -> Bool { values[key] = value; return true }
     static var game: String?   // stands in for the file MADEIRA_CFG_GAME names
@@ -122,11 +128,14 @@ enum BCDGameSetup { static func prepare(_ entry: LibraryEntry) {} }   // round 6
 struct BCDHUDSetup: Codable, Equatable {}   // round 603 (BCDHUDCore.swift): LibraryEntry.hud; its own checks (check-bcd-hud)
 func env(_ name: String) -> String? { getenv(name).map { String(cString: $0) } }
 '''
-swift += block(lib, 'struct LibraryEntry: Codable, Identifiable') + '\n'
+entry = block(lib, 'struct LibraryEntry: Codable, Identifiable')
+swift += entry.replace(block(entry, 'static var hostDrive: URL {'),
+                       'static var hostDrive: URL { URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true) }') + '\n'
 swift += block(lib, 'enum SyncEngine: String, CaseIterable, Identifiable') + '\n'
 swift += '\n'.join(l for l in display.splitlines() if not l.startswith('import ')) + '\n'
 swift += block(lib, 'final class LibraryController: ObservableObject, @unchecked Sendable') + '\n'
-swift += block(lib, 'enum LaunchArgumentText {') + '\n'   # round 632: configureLaunch exports MADEIRA_ARGS through it (check-launch-argument-text.py)
+swift += block(lib, 'enum LaunchArgumentText {') + '\n'
+swift += block(lib, 'enum GameConfigNotes {') + '\n'   # night round 2026-11-11 (A5 S1): configureLaunch logs a note per pasted line without a key   # round 632: configureLaunch exports MADEIRA_ARGS through it (check-launch-argument-text.py)
 swift += r'''
 var failed = 0
 func expect(_ cond: Bool, _ what: String) { print((cond ? "PASS: " : "FAIL: ") + what); if !cond { failed += 1 } }
@@ -137,6 +146,7 @@ desk.resolution = "1280x720"
 expect(desk.launchArguments == "/desktop=shell,1280x720 C:\\windows\\system32\\services.exe", "desktop arguments")
 desk.configureLaunch()
 expect(env("MADEIRA_EXE") == "explorer.exe" && env("MADEIRA_DESKTOP") == "1", "desktop starts explorer in desktop mode")
+expect(env("BCD_GAME_FOLDER") == nil, "pool-fg: the Desktop entry publishes no game folder")
 expect(env("MADEIRA_SCREEN_W") == "1280" && env("MADEIRA_SCREEN_H") == "720", "desktop size exported")
 expect(published == (1280, 720), "desktop size published to the display shim")
 
@@ -147,6 +157,7 @@ game.configureLaunch()
 expect(env("MADEIRA_EXE") == "C:\\Games\\Some Game\\bin\\game.exe", "direct executable path")
 expect(env("MADEIRA_ARGS") == "-windowed \"-name=a b\"", "direct arguments verbatim")
 expect(env("MADEIRA_DESKTOP") == nil, "desktop state cleared")
+expect(env("BCD_GAME_FOLDER") == "C:\\Games\\Some Game\\bin", "pool-fg: the program's own folder is the game's")
 // Every entry's Resolution becomes the session's virtual monitor.
 expect(game.resolution == "1152x800", "ml1172: new entries default to the screen's shape at 720p's pixels (1152x800 on an 11-inch iPad)")
 expect(env("MADEIRA_SCREEN_W") == "1152" && env("MADEIRA_SCREEN_H") == "800" && env("MADEIRA_SCREEN_SRC") == "knob",
@@ -160,8 +171,9 @@ game.resolution = "1280x720"; game.configureLaunch()
 // A Steam game: Madeira Dock sets what starts, so its profile leaves MADEIRA_EXE alone...
 var steamGame = LibraryEntry(title: "Steam game", relativePath: "Program Files (x86)/Steam/steamapps/common/Some Game", bits: 0)
 steamGame.steamAppID = 4242
-setenv("MADEIRA_EXE", "set-by-dock", 1); setenv("MADEIRA_STEAM_APPID", "1", 1)
+setenv("MADEIRA_EXE", "set-by-dock", 1); setenv("MADEIRA_STEAM_APPID", "1", 1); setenv("BCD_GAME_FOLDER", "set-by-dock", 1)
 steamGame.configureLaunch()
+expect(env("BCD_GAME_FOLDER") == "set-by-dock", "pool-fg: a Dock start's folder is MadeiraDock.configure's")
 expect(env("MADEIRA_EXE") == "set-by-dock" && env("MADEIRA_STEAM_APPID") == nil, "Madeira Dock (the default): the profile sets nothing that starts")
 // ...and "Start with: The game" starts the game's own program, with the game's own Steam identity.
 steamGame.steamStart = "game"; steamGame.steamProgram = "bin/game.exe"; steamGame.steamProgramArguments = "-dx11 \"-name=a b\""
@@ -174,6 +186,7 @@ expect(env("MADEIRA_ARGS") == "-dx11 \"-name=a b\"", "The game: Steam's argument
 expect(env("MADEIRA_STEAM_APPID") == "4242" && env("MADEIRA_STEAM_APPPATH") == steamFolder,
        "The game: its own App ID and install folder for the bridge")
 expect(env("MADEIRA_WORKDIR") == steamFolder + "\\data", "The game: Steam's working folder")
+expect(env("BCD_GAME_FOLDER") == steamFolder, "pool-fg: The game's folder is its install folder, not its program's")
 steamGame.steamProgramFolder = ""; steamGame.configureLaunch()
 expect(env("MADEIRA_WORKDIR") == steamFolder, "working folder \"\": the install folder")
 steamGame.steamProgramFolder = nil; steamGame.configureLaunch()
@@ -301,6 +314,29 @@ expect(script.hasPrefix("@echo off\r\n") && script.contains("start \"\" \"C:\\wi
        && script.hasSuffix("start \"\" \"C:\\Games\\Some Game\\bin\\game.exe\" -windowed\r\n"), "services batch: services, cd, start the game")
 expect(svc.launchArguments == "/desktop=shell,1280x720 cmd /c \"C:\\bcd-games\\\(svc.id.uuidString).bat\"",
        "services: the desktop runs the batch, which carries the arguments")
+// A local Rockstar batch is prepared after the effective profile is exported.
+let servicesKey = "env.MADEIRA_ROCKSTAR_LOCAL_SERVICES"
+var rockstar = LibraryEntry(title: "Local Rockstar", relativePath: "Games/Test/PlayGTAV.exe", bits: 64)
+let batchURL = LibraryEntry.hostURL(ofWindowsPath: rockstar.servicesScriptPath)!
+expect((try? rockstar.validate()) != nil && !FileManager.default.fileExists(atPath: batchURL.path),
+       "initial local launch validation does not write a batch from a stale profile")
+MadeiraConfig.gameValues = [servicesKey: "1"]
+expect((try? rockstar.prepareServicesScript()) != nil, "a late services setting writes its batch")
+rockstar.configureLaunch()
+expect(env("MADEIRA_ARGS")?.contains(rockstar.servicesScriptPath) == true
+       && (try? String(contentsOf: batchURL, encoding: .utf8))?.contains("services.exe") == true,
+       "the effective command points to the batch that was written")
+rockstar.config = servicesKey + " = 1"
+MadeiraConfig.gameValues = [servicesKey: "0"]
+expect(!rockstar.wantsRockstarServices, "the launch profile can explicitly turn off the entry setting")
+MadeiraConfig.gameValues = [:]
+expect(rockstar.wantsRockstarServices, "an entry setting applies when the launch profile has no override")
+rockstar.startServices = false
+expect(rockstar.servicesScript == nil, "the explicit entry switch still takes precedence")
+rockstar.startServices = nil
+try! FileManager.default.removeItem(at: batchURL)
+try! FileManager.default.createDirectory(at: batchURL, withIntermediateDirectories: false)
+expect((try? rockstar.prepareServicesScript()) == nil, "a failed batch write is reported before launch")
 // Round 625 (owner's item 25): the EA app's and Battle.net's entries set Wine's PunkBuster stubs to start on demand, only when the key
 // exists; a name outside [A-Za-z0-9_] is dropped; every other entry's batch is byte for byte what it was.
 expect(svc.demandStartServices == nil && !script.contains("reg "), "no list: no reg line, the batch as before")
@@ -526,7 +562,7 @@ int main(void) {
 with tempfile.TemporaryDirectory() as tmp:
     sp = Path(tmp) / 'frontend.swift'
     sp.write_text(swift)
-    r = subprocess.run(['swift', str(sp)], capture_output=True, text=True)
+    r = subprocess.run(['swift', str(sp), str(Path(tmp) / 'drive_c')], capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     if r.returncode:
         sys.stdout.write(r.stderr[-4000:])
@@ -629,13 +665,15 @@ check('GuestDisplay.configureSessionDefault(' in block(lib, 'func configureLaunc
 check('id: "start"' in page and 'case "start": change(game) { $0.launchMode = value == "desktop" ? "desktop" : nil }' in page
       and 'entry.workingDirectory = ' in page.replace('$0.workingDirectory = ', 'entry.workingDirectory = ') and 'Self.toggle("services", "Start Windows services first"' in page,
       'game page: start mode, working folder and services')
-check('settings.append(BCDGameSetting(id: "command", title: "What starts", kind: .info, value: entry.commandPreview))' in page,
-      'game page: the command line shows what the next start runs, launch mode included')
+check('settings.append(BCDGameSetting(id: "command", title: "What starts", kind: .info,\n'
+      '                                       value: dock ? "Steam starts the game (BCD Dock)" + (entry.arguments.isEmpty ? "" : " with " + entry.arguments) : entry.commandPreview))' in page,
+      'game page: the command line shows what the next start runs, launch mode included (2026-11-20: a Dock start says Steam starts it, with its arguments)')
 check('programExtensions: Set<String> = ["exe", "bat", "cmd"]' in model and 'programExtensions.contains(url.pathExtension.lowercased())' in lib,
       'the launch check accepts .bat and .cmd')
 check('GameSurfaceLayout.rect(' in content and 'GameSurfaceLayout.map(' in content and 'effectiveDisplayMode()' in content
       and '* 1024 / r.width' not in content, 'the game view lays out and maps touches through GameSurfaceLayout')
-check('if touchPointerMode { touchModeBegan(touches); return }' in content, 'the game view handles the Touch pointer mode')
+check('if touchPointerMode && !pad && !onTV { touchModeBegan(touches); return }' in content,   # 2026-11-20: but for iPhone Duo's touchpad below the fold (BCDTabletopTouchpad); 2026-11-26: and TV mode's trackpad (BCDTVOutputLive)
+      'the game view handles the Touch pointer mode')
 check('static func diameter(' in content and 'library.opacity' in (root / 'app/Madeira/BCDTouchLive.swift').read_text(),
       "touch controls follow the session's size and opacity (BCD's controls, BCDTouchLive.swift)")
 

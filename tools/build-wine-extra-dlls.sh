@@ -1,4 +1,6 @@
 #!/bin/bash
+# Portions copyright 2026 Russell Barton: code taken from https://github.com/thebcd69/bcd-games (pull request #46 by rbarton124)
+# under GPL-3.0-or-later with the Madeira Converter Exception and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 # Build Wine PE DLLs that upstream's arm64ec-windows set does not ship but
 # games import (and, since ml2106, xinput1_1-1_4 with host rumble; see below): older VC++ runtimes (Crysis's Bin64\Crysis64.exe needs
 # msvcr80), D3DX9/10/11, d3d10, avifil32, XAudio2, dinput, RichEdit (the
@@ -42,7 +44,16 @@ WANT="msvcr70 msvcr71 msvcr80 msvcr90 msvcr100 msvcr110 msvcrt20 msvcrt40 msvcir
       d3dx11_42 d3dx11_43"
 for n in $(seq 24 42); do WANT="$WANT d3dx9_$n"; done
 
-shipped() { ls "$SHIP" | tr 'A-Z' 'a-z' | grep -qx "$1.dll"; }
+# Round 2026-11-15 (K6W): a name already in the folder is never rebuilt, and a persistent tree (the owner's build clone) keeps what an earlier run built: its extras
+# were built on 2026-10-13 and miss every later patch script and Wine commit (the local xaudio2_7.dll has no MADEIRA_XAUDIO2_CALLBACK_ORDER, the 32-bit one has);
+# a fresh checkout builds them again every time. MADEIRA_EXTRAS_REBUILD=1 (default 0: nothing changes) rebuilds the extras an earlier run built when the Wine pin,
+# a tools/patch-wine-*.py script or this script changed since: the stamp is written at the end of such a run, next to the build tree. Tracked files are never rebuilt.
+extras_stamp() { { git -C "$R/wine" rev-parse HEAD 2>/dev/null; cat "$R"/tools/patch-wine-*.py "$R/tools/build-wine-extra-dlls.sh"; } | shasum -a 256 | cut -d' ' -f1; }
+EXTRAS_STAMP_FILE="$B.extras-stamp"
+STALE_EXTRAS=0
+if [ "${MADEIRA_EXTRAS_REBUILD:-0}" = 1 ] && [ "$(cat "$EXTRAS_STAMP_FILE" 2>/dev/null)" != "$(extras_stamp)" ]; then STALE_EXTRAS=1; fi
+tracked_name() { git -C "$R" ls-files "app/Madeira/arm64ec-windows" 2>/dev/null | tr 'A-Z' 'a-z' | grep -qx "app/madeira/arm64ec-windows/$1.dll"; }
+shipped() { ls "$SHIP" | tr 'A-Z' 'a-z' | grep -qx "$1.dll" && { [ "$STALE_EXTRAS" = 0 ] || tracked_name "$1"; }; }
 targets=""; todo=""
 for d in $WANT; do
     [ -d "$R/wine/dlls/$d" ] || continue
@@ -202,14 +213,45 @@ fi
 # advapi32, user32, win32u) all ship.
 # httpapi (2026-11-03, round 630, agent G2 S7; GrandChase QB5XMM, build 626): the game's cpprest_2_10.dll imports HTTPAPI.dll, which
 # only the 32-bit set has (c0000135 at the loader). Wine's httpapi imports only advapi32, which ships.
-OPTIN_WANT="dxva2 evr xpsprint sfc sfc_os tbs twinapi.appcore mfasfsrcsnk wmvdecod wmadmod oledlg fwpuclnt sensapi ddraw msi mspatcha odbccp32 sxs rstrtmgr glu32 tdh gamingtcui qwave msvproc xinputuap httpapi"
+# dxdiagn (Far Cry 4): the prefix registers CLSID_DxDiagProvider at system32\dxdiagn.dll, but only the 32-bit set has the DLL, so
+# CoCreateInstance failed in a 64-bit program; Ubisoft's systemdetection64.dll logged "Can't get the IDxDiagProvider (CoCreateInstance
+# failed)" and the game read a null result. Wine's dxdiagn imports ddraw (opt-in, above), d3d9, dsound, version, ole32, oleaut32,
+# user32 and advapi32: a game lists both, "dxdiagn,ddraw". Many programs ask for the provider and go on without it, hence opt-in.
+# Built with tools/patch-wine-dxdiagn-directshow.py (below): without devenum.dll, Initialize failed on the DirectShow section.
+# Round 2026-11-11 (build 652), seven more libraries a 64-bit program imports that only the 32-bit set has, each the c0000135 loader failure of
+# a tester's log, each opt-in because a program that loads one optionally today keeps running without it:
+# msvcp_win (agent G3 S5; DRAGON BALL FighterZ EWFEK0, build 634): GameChat2.dll (the Xbox Game Chat library) imports msvcp_win.dll. Wine's is
+# a module of forwards to msvcp140.dll (shipped) and stubs; it imports nothing.
+# bluetoothapis (agent G3 S6; Dolphin 5ZT354, build 634): bthprops.cpl, which the program imports, imports bluetoothapis.dll. Its imports
+# (setupapi, cfgmgr32, user32) all ship. Wiimote pairing is not expected to work; the program only has to start.
+# gameinput (agent G1 S5; Assassin's Creed Black Flag Resynced FM9B31 and K5GZ6Q, build 634): ACBlackFlag.exe imports GameInput.dll. Wine's
+# is a stub (GameInputCreate answers E_NOTIMPL) that imports nothing beyond the kernel.
+# ntdsapi (agent G5 S6; Ghost of Tsushima Director's Cut TYJFHF, QZGY97, YFVZPF, build 634): Sony's PsPcSdk.dll imports NTDSAPI.dll (and
+# tbs.dll, above). Wine's ntdsapi imports only user32, which ships.
+# mfplay (agent T2 S-MF1; Grind Survivors F1AMJS, Satisfactory, Bloodstained, build 630): Unreal's WmfMedia plugin logs "Failed to load mfplay.dll"
+# and the media player cannot start. Wine's mfplay imports mfplat, mf, ole32 and user32, which ship.
+# avicap32 (agent G4 S15; Football Manager 2020 8HC016, build 630): fm.exe (the Unity player) imports AVICAP32.dll (webcam capture). Wine's
+# imports only user32; its one unix call (capGetDriverDescriptionW) meets BCD's null-handle path, answers STATUS_NOT_IMPLEMENTED once and the
+# function returns FALSE: no capture devices, which is what a phone has to say.
+# coremessaging (agent G7 S6; Momo Game ER8RD6, build 630): Momo Game.exe imports CoreMessaging.dll (Windows 10's messaging and dispatcher-queue
+# library). Wine's imports only combase, which ships; CreateDispatcherQueueController is real, the CoreUI functions are stubs.
+# mscms (round 668, agent G1, merge N007; Brawlhalla 8C0WRA build 665, H91CMC build 626): the Adobe AIR captive runtime's Adobe AIR.dll imports
+# msi.dll (opt-in since build 630) and mscms.dll (Windows' colour management), which the 64-bit set did not ship (c0000135, AIR's box, exit 4).
+# Wine's mscms imports lcms2 (the arm64ec configure has LCMS2_PE_LIBS), shlwapi and advapi32, which ship.
+OPTIN_WANT="dxva2 evr xpsprint sfc sfc_os tbs twinapi.appcore mfasfsrcsnk wmvdecod wmadmod oledlg fwpuclnt sensapi ddraw msi mspatcha odbccp32 sxs rstrtmgr glu32 tdh gamingtcui qwave msvproc xinputuap httpapi dxdiagn msvcp_win bluetoothapis gameinput ntdsapi mfplay avicap32 coremessaging mscms"
 OPT=""
+MSI_WORKER="programs/msiexec/arm64ec-windows/msiexec.exe"
+BUILD_MSI_WORKER=0
 if [ "${MADEIRA_OPTIN_BUILD:-1}" != 0 ]; then
     for d in $OPTIN_WANT; do
         [ -d "$R/wine/dlls/$d" ] || continue
         shipped "$d" && continue
         targets="$targets dlls/$d/arm64ec-windows/$d.dll"; OPT="$OPT $d"
     done
+    if [ ! -f "$SHIP/msiexec-dual.exe" ] || [ "$STALE_EXTRAS" = 1 ]; then
+        targets="$targets $MSI_WORKER"
+        BUILD_MSI_WORKER=1
+    fi
 fi
 # madeira-bcd: setupapi-optin.dll, a patched copy of a DLL that IS shipped, so it cannot use the OPT list
 # above (which skips shipped names). Wine's setupapi has no lock round its device node table and
@@ -224,6 +266,12 @@ SDL=""
 if [ "${MADEIRA_SETUPAPI_BUILD:-1}" != 0 ] && [ -f "$R/wine/dlls/setupapi/devinst.c" ] && [ -f "$SHIP/setupapi.dll" ]; then
     SDL=setupapi
 fi
+# The ARM64EC device-notification guard is selected by MADEIRA_OPTIN_DLLS=sechost.
+# Keep the existing ARM64EC and native ARM64 DLLs in the normal farms.
+SECHOST=""
+if [ -f "$R/wine/dlls/sechost/service.c" ] && [ -f "$SHIP/sechost.dll" ]; then
+    SECHOST="dlls/sechost/arm64ec-windows/sechost.dll"
+fi
 # madeira-bcd (round 624, agent E2 S2b): dcomp-optin.dll, a patched copy of a DLL that IS shipped (the shipped dcomp.dll is Wine's
 # stub: every DCompositionCreateDevice answers E_NOTIMPL). tools/patch-wine-dcomp-null.py gives DCompositionCreateDevice a device
 # whose target and visual accept every call and draw nothing: Slay the Spire 2's Godot 4.5 hands its swap chain (served on the
@@ -233,7 +281,39 @@ DCO=""
 if [ "${MADEIRA_DCOMP_BUILD:-1}" != 0 ] && [ -f "$R/wine/dlls/dcomp/device.c" ] && [ -f "$SHIP/dcomp.dll" ]; then
     DCO=dcomp
 fi
-[ -n "$todo$OGL$XI$WGI$UCX$NTS$XSE$FBT$ZMP$WER$WTY$OPT$SDL$DCO" ] || { echo "nothing to build"; exit 0; }
+# madeira-bcd (round 2026-11-11, agent G7 S1): combase-optin.dll, a patched copy of a DLL that IS shipped. tools/patch-wine-combase-implicit-mta.py
+# makes a thread that never started COM use a process MTA that is created on first need: Unreal Engine 5's FAsyncLoadingThread creates the audio
+# device enumerator on such a thread, got CO_E_NOTINITIALIZED where no thread of the process had made an MTA, did not check it and called through
+# NULL (Meccha Chameleon F4WD9B, Hubert 2CGJ07). The result ships NEXT TO the shipped combase.dll, which stays byte for byte; only a game with
+# env.MADEIRA_OPTIN_DLLS = combase runs it (WineProcessBridge.m's opt-in loop links it as combase.dll for that session). MADEIRA_COMBASE_BUILD=0 skips it.
+CMB=""
+if [ "${MADEIRA_COMBASE_BUILD:-1}" != 0 ] && [ -f "$R/wine/dlls/combase/apartment.c" ] && [ -f "$SHIP/combase.dll" ]; then
+    CMB=combase
+fi
+# madeira-bcd (build 663): kernel32-usd.dll, the tree's kernel32 with tools/patch-wine-kernel32-usd-direct.py: its GetTickCount and
+# GetTickCount64 read KUSER_SHARED_DATA where it really is, instead of at 0x7ffe0000 (below iOS's 4 GB floor every such read was a Mach
+# exception that the sub-floor service answered from the real page: RDR2 about 20,000 a second). Only from a kernel32 the pin left as it
+# is (the shipped kernel32.dll reproduces from the pin but for import hints); checked by tools/verify-kernel32-usd.py (the shipped file's
+# exports, the two functions no longer load 0x7ffe0000) before it ships NEXT TO the shipped kernel32.dll, which stays byte for byte.
+# app/Madeira/WineProcessBridge.m links it as kernel32.dll unless env.MADEIRA_USD_DIRECT = 0. MADEIRA_KERNEL32_USD_BUILD=0 skips it.
+KUD=""
+if [ "${MADEIRA_KERNEL32_USD_BUILD:-1}" != 0 ] && [ -f "$R/wine/dlls/kernel32/sync.c" ] && [ -f "$SHIP/kernel32.dll" ]; then
+    KUD=kernel32
+fi
+# madeira-bcd (round 668, agent G3 S1, merge N006; Quantum Break B4TREC, EC9Y8N, FVJKYE, PA5TPA, build 665): cmd.exe for ARM64EC sessions. The
+# bundle shipped cmd.exe only as a native aarch64 program; in an ARM64EC session (an x64 game) the farm's cross-link pass linked that one into
+# system32, the child had no CPU area, its first call into the plain ARM64 image went through FEX's ExitToX64 with x17 = NULL
+# (xtajit64.dll+0x11c0e8), a redelivery storm followed and BCD ended the child: Quantum Break's launcher runs "cmd.exe /c <file>.bat" and
+# quits. An ARM64EC cmd.exe in arm64ec-windows is what an ARM64EC session's main pass links instead (the cross-link pass skips a name that
+# resolves); an aarch64-core session (a .bat library entry: WineProcessBridge.m madeira_target_is_cmd; every 32-bit game) keeps the aarch64
+# one. Wine's arm64ec configure builds programs/cmd (programs/start is disabled there). Its imports (advapi32, kernel32, kernelbase, ntdll,
+# shell32, ucrtbase, user32) all ship. Stripped and padded like the extra DLLs and checked to be a 0x8664 (ARM64EC) image before it ships;
+# a failed build leaves today's behaviour. A new file next to the frozen set, which stays byte for byte. MADEIRA_EC_CMD_BUILD=0 skips it.
+ECC=""
+if [ "${MADEIRA_EC_CMD_BUILD:-1}" != 0 ] && [ -f "$R/wine/programs/cmd/wcmdmain.c" ] && [ ! -e "$SHIP/cmd.exe" ]; then
+    targets="$targets programs/cmd/arm64ec-windows/cmd.exe"; ECC=cmd
+fi
+[ -n "$todo$OGL$XI$WGI$SECHOST$UCX$NTS$XSE$FBT$ZMP$WER$WTY$OPT$SDL$DCO$CMB$KUD$ECC" ] || { echo "nothing to build"; exit 0; }
 
 # The cached tree may have disabled winegstreamer because macOS has no
 # GStreamer headers. Only its real PE frontend is needed here; the iOS unix
@@ -302,11 +382,39 @@ if [ -n "$MFA" ]; then
         MFA=""
     fi
 fi
+# dxdiagn-optin.dll: Wine's DxDiag provider, patched so a missing DirectShow device enumerator (devenum.dll) leaves that section
+# empty instead of failing IDxDiagProvider::Initialize (see the script). A patch that does not apply drops the DLL (an unpatched
+# one fails Initialize here, which a program treats as no provider).
+DXD=""
+case " $OPT " in *" dxdiagn "*) DXD=dxdiagn ;; esac
+if [ -n "$DXD" ]; then
+    if python3 "$R/tools/patch-wine-dxdiagn-directshow.py" "$R/wine"; then
+        rm -f "$B/dlls/dxdiagn/arm64ec-windows/dxdiagn.dll" "$B"/dlls/dxdiagn/arm64ec-windows/*.o
+    else
+        echo "::warning::dxdiagn DirectShow patch did not apply; dxdiagn-optin.dll not shipped"
+        targets="${targets/ dlls\/dxdiagn\/arm64ec-windows\/dxdiagn.dll/}"
+        OPT="${OPT/ dxdiagn/}"
+        DXD=""
+    fi
+fi
 [ -n "$targets" ] && make -C "$B" -k -j"$JOBS" $targets > "$B.build.log" 2>&1
+if [ "$BUILD_MSI_WORKER" = 1 ]; then
+    # Keep the ARM64EC program under a distinct name so the normal farm does
+    # not replace the existing i386 msiexec links on ordinary sessions.
+    if [ -f "$B/$MSI_WORKER" ] &&
+       "$MINGW/llvm-readobj" --file-headers "$B/$MSI_WORKER" | grep -q 'IMAGE_FILE_MACHINE_ARM64EC' &&
+       python3 "$R/tools/wine-fresh-pe.py" finish "$B/$MSI_WORKER" "$SHIP/msiexec-dual.exe.tmp" "$MINGW/llvm-strip" &&
+       mv "$SHIP/msiexec-dual.exe.tmp" "$SHIP/msiexec-dual.exe"; then
+        echo "::notice::native ARM64EC msiexec-dual.exe built from the Wine pin"
+    else
+        echo "::warning::no new ARM64EC msiexec-dual.exe built"
+    fi
+fi
 git -C "$R/wine" checkout -- dlls/msvcrt/main.c dlls/xinput1_3/main.c dlls/d2d1/dc_render_target.c \
     dlls/windows.gaming.input/provider.c dlls/windows.gaming.input/main.c
 for d in $undelayed; do git -C "$R/wine" checkout -- "dlls/$d/Makefile.in"; done
 [ -n "$MFA" ] && git -C "$R/wine" checkout -- dlls/mfsrcsnk/media_source.c
+[ -n "$DXD" ] && git -C "$R/wine" checkout -- dlls/dxdiagn/provider.c
 [ -n "$undelayed" ] && echo "::notice::delay imports linked as plain imports:$undelayed"
 # madeira-bcd: ucrtbase-x64math.dll (see UCX above), from the restored tree:
 # msvcrt/main.c no longer carries the data-sync patch, so the DLL differs from a
@@ -374,7 +482,19 @@ fi
 # before it ships (tools/verify-kernelbase-optin.py). Its objects are removed afterwards like the fiber-trace block's.
 if [ -n "$ZMP" ]; then
     kb="$B/dlls/kernelbase/arm64ec-windows/kernelbase.dll"
+    ZMPDIAG=0
+    ZMPOVL=0
     if git -C "$R/wine" diff --quiet -- dlls/kernelbase; then
+        # madeira-bcd (night round 2026-11-11, G5 S7; Glyphica 8YHNJ0): GetProcessMitigationPolicy says what it did and the opt-in kernelbase exports
+        # SetProcessValidCallTargets (tools/patch-wine-zero-mitigation-diag.py); the two files are put back below. A patch that does not apply
+        # builds the kernelbase as before.
+        python3 "$R/tools/patch-wine-zero-mitigation-diag.py" "$R/wine" && ZMPDIAG=1 \
+            || echo "::warning::kernelbase zero-mitigation diagnostic patch did not apply; kernelbase-optin.dll is built without it"
+        # madeira-bcd (build 666, pull request #55 by bogsen): the nonblocking overlapped poll (env.MADEIRA_OVERLAPPED_SYSTEM_APC = 1, default
+        # off) for 64-bit programs, only in this opt-in kernelbase; dlls/kernelbase/file.c is put back below. The script leaves the already
+        # patched unix sync.c as it is.
+        python3 "$R/tools/patch-wine-overlapped-system-apc.py" "$R/wine" && ZMPOVL=1 \
+            || echo "::warning::overlapped poll patch did not apply; kernelbase-optin.dll is built without it"
         rm -f "$kb" "$B"/dlls/kernelbase/arm64ec-windows/*.o
         make -C "$B" -j"$JOBS" dlls/kernelbase/arm64ec-windows/kernelbase.dll > "$B.kernelbase-optin.log" 2>&1
         if [ -f "$kb" ] && cp "$kb" "$SHIP/kernelbase-optin.dll.tmp" &&
@@ -382,6 +502,9 @@ if [ -n "$ZMP" ]; then
            python3 "$R/tools/verify-kernelbase-optin.py" "$SHIP/kernelbase-optin.dll.tmp" "$SHIP/kernelbase.dll"; then
             mv "$SHIP/kernelbase-optin.dll.tmp" "$SHIP/kernelbase-optin.dll"
             echo "::notice::kernelbase-optin.dll (the tree's kernelbase; env.MADEIRA_OPTIN_DLLS = kernelbase): built next to the shipped kernelbase.dll"
+            if [ "$ZMPOVL" = 1 ] && ! python3 -c 'import sys; sys.exit("MADEIRA_OVERLAPPED_SYSTEM_APC".encode("utf-16-le") not in open(sys.argv[1], "rb").read())' "$SHIP/kernelbase-optin.dll"; then
+                echo "::warning::kernelbase-optin.dll was built with the overlapped poll patch but does not carry its switch's name"
+            fi
         else
             rm -f "$SHIP/kernelbase-optin.dll.tmp"
             echo "::warning::kernelbase-optin.dll did not build or failed its check; not shipped (env.MADEIRA_OPTIN_DLLS = kernelbase does nothing)"
@@ -390,7 +513,35 @@ if [ -n "$ZMP" ]; then
     else
         echo "::warning::wine/dlls/kernelbase differs from the pin; kernelbase-optin.dll not built"
     fi
+    if [ "$ZMPDIAG" = 1 ]; then git -C "$R/wine" checkout -- dlls/kernelbase/process.c dlls/kernelbase/kernelbase.spec; fi
+    if [ "$ZMPOVL" = 1 ]; then git -C "$R/wine" checkout -- dlls/kernelbase/file.c; fi
     rm -f "$kb" "$B"/dlls/kernelbase/arm64ec-windows/*.o
+fi
+# madeira-bcd (build 663): kernel32-usd.dll (see KUD above), from a kernel32 the pin left as it is; sync.c is put back afterwards.
+if [ -n "$KUD" ]; then
+    k32="$B/dlls/kernel32/arm64ec-windows/kernel32.dll"
+    if git -C "$R/wine" diff --quiet -- dlls/kernel32; then
+        if python3 "$R/tools/patch-wine-kernel32-usd-direct.py" "$R/wine/dlls/kernel32/sync.c"; then
+            rm -f "$k32" "$B"/dlls/kernel32/arm64ec-windows/*.o
+            make -C "$B" -j"$JOBS" dlls/kernel32/arm64ec-windows/kernel32.dll > "$B.kernel32-usd.log" 2>&1
+            if [ -f "$k32" ] && cp "$k32" "$SHIP/kernel32-usd.dll.tmp" &&
+               "$MINGW/arm64ec-w64-mingw32-strip" --strip-debug "$SHIP/kernel32-usd.dll.tmp" &&
+               python3 "$R/tools/verify-kernel32-usd.py" "$SHIP/kernel32-usd.dll.tmp" "$SHIP/kernel32.dll"; then
+                mv "$SHIP/kernel32-usd.dll.tmp" "$SHIP/kernel32-usd.dll"
+                echo "::notice::kernel32-usd.dll (GetTickCount without a fault per call; env.MADEIRA_USD_DIRECT = 0 keeps the shipped one): built next to the shipped kernel32.dll"
+            else
+                rm -f "$SHIP/kernel32-usd.dll.tmp"
+                echo "::warning::kernel32-usd.dll did not build or failed its check; not shipped (every session runs the shipped kernel32.dll)"
+                grep -m 10 "error" "$B.kernel32-usd.log"
+            fi
+        else
+            echo "::warning::the kernel32 usd-direct patch did not apply; kernel32-usd.dll not built"
+        fi
+        git -C "$R/wine" checkout -- dlls/kernel32/sync.c
+    else
+        echo "::warning::wine/dlls/kernel32 differs from the pin; kernel32-usd.dll not built"
+    fi
+    rm -f "$k32" "$B"/dlls/kernel32/arm64ec-windows/*.o
 fi
 # madeira-bcd (OpenGL): opengl32-optin.dll (see OGL above), from the restored tree. Only from an opengl32 the pin left as it is and that has the
 # fork's change; stripped like the kernelbase variant and padded to at least SizeOfImage + 0x10000 like the other extra DLLs; verified (the
@@ -466,6 +617,27 @@ PY
     git -C "$R/wine" checkout -- dlls/setupapi/devinst.c
     rm -f "$sa" "$B"/dlls/setupapi/arm64ec-windows/*.o
 fi
+if [ -n "$SECHOST" ]; then
+    (
+        source="$R/wine/dlls/sechost/service.c"
+        object="$B/${SECHOST%/*}/service.o"
+        binary="$B/$SECHOST"
+        variant="$SHIP/sechost-optin.dll.tmp"
+        backup="$(mktemp)" || exit 1
+        cp -p "$source" "$backup" || exit 1
+        trap 'cp -p "$backup" "$source"; rm -f "$backup" "$object" "$binary" "$variant"' EXIT
+        python3 "$R/tools/patch-wine-sechost-notify.py" "$R/wine" &&
+        rm -f "$object" "$binary" &&
+        make -C "$B" -j"$JOBS" "$SECHOST" >"$B.sechost.log" 2>&1 &&
+        python3 "$R/tools/wine-fresh-pe.py" finish "$binary" "$variant" "$MINGW/llvm-strip" --keep-symbols &&
+        LC_ALL=C grep -aqF '[sechost-notify] notification handle is outside the live list' "$variant" &&
+        "$MINGW/llvm-readobj" --file-headers "$variant" | grep -q 'IMAGE_FILE_MACHINE_ARM64EC' &&
+        diff -q <("$MINGW/llvm-readobj" --coff-exports "$SHIP/sechost.dll" | sed -n -E '/^[[:space:]]+(Ordinal|Name):/p') \
+                <("$MINGW/llvm-readobj" --coff-exports "$variant" | sed -n -E '/^[[:space:]]+(Ordinal|Name):/p') &&
+        mv "$variant" "$SHIP/sechost-optin.dll" &&
+        echo "::notice::ARM64EC sechost-optin.dll includes the device-notification guard"
+    ) || echo "::warning::sechost-optin.dll did not build or did not match sechost.dll exports"
+fi
 # madeira-bcd: dcomp-optin.dll (see DCO above), from the restored tree. The patched device.c includes dcomp.h, which widl makes from
 # include/dcomp.idl (and its two imports) in a make of its own first: the object's dependencies were computed from the stub, so a
 # parallel make would not wait for them. Stripped and padded like setupapi-optin.dll, verified (the null compositor's marker, the
@@ -503,6 +675,42 @@ PY
     fi
     git -C "$R/wine" checkout -- dlls/dcomp/device.c
     rm -f "$dc" "$B"/dlls/dcomp/arm64ec-windows/*.o
+fi
+# madeira-bcd: combase-optin.dll (see CMB above), from the restored tree. Stripped and padded like setupapi-optin.dll, verified (the implicit
+# MTA's marker, the shipped combase.dll's machine and exports) before it ships. The tree and the patched objects are restored afterwards
+# (wine/build-arm64ec is cached).
+if [ -n "$CMB" ]; then
+    cb="$B/dlls/combase/arm64ec-windows/combase.dll"
+    cb_tmp="$SHIP/combase-optin.dll.tmp"
+    if python3 "$R/tools/patch-wine-combase-implicit-mta.py" "$R/wine"; then
+        rm -f "$cb" "$B"/dlls/combase/arm64ec-windows/*.o
+        make -C "$B" -j"$JOBS" dlls/combase/arm64ec-windows/combase.dll > "$B.combase.log" 2>&1
+        if [ -f "$cb" ] && cp "$cb" "$cb_tmp" && "$MINGW/arm64ec-w64-mingw32-strip" --strip-debug "$cb_tmp"; then
+            python3 - "$cb_tmp" <<'PY'
+import struct, sys
+p = sys.argv[1]; d = open(p, 'rb').read()
+pe = struct.unpack_from('<I', d, 0x3c)[0]
+target = struct.unpack_from('<I', d, pe + 24 + 56)[0] + 0x10000
+if len(d) < target:
+    open(p, 'ab').write(b'\0' * (target - len(d)))
+PY
+            if python3 "$R/tools/patch-wine-combase-implicit-mta.py" --verify "$cb_tmp" "$SHIP/combase.dll"; then
+                mv "$cb_tmp" "$SHIP/combase-optin.dll"
+                echo "::notice::combase-optin.dll (the shipped combase.dll with an implicit MTA for a thread that never started COM; linked as combase.dll only for a game with combase in env.MADEIRA_OPTIN_DLLS): built next to the shipped combase.dll"
+            else
+                rm -f "$cb_tmp"
+                echo "::warning::combase-optin.dll failed its check; not shipped (env.MADEIRA_OPTIN_DLLS = combase does nothing)"
+            fi
+        else
+            rm -f "$cb_tmp"
+            echo "::warning::combase-optin.dll did not build; env.MADEIRA_OPTIN_DLLS = combase does nothing"
+            grep -m 10 "error" "$B.combase.log"
+        fi
+    else
+        echo "::warning::the combase implicit-MTA patch did not apply; combase-optin.dll not shipped"
+    fi
+    git -C "$R/wine" checkout -- dlls/combase/apartment.c
+    rm -f "$cb" "$B"/dlls/combase/arm64ec-windows/*.o
 fi
 # madeira-bcd: ntdll-sync.dll (see NTS above), from the restored tree. First the
 # unpatched ntdll.dll, which must equal the shipped one apart from its time
@@ -702,6 +910,13 @@ if [ -n "$MFA" ]; then
         rm -f "$f"
     fi
 fi
+if [ -n "$DXD" ]; then
+    f="$B/dlls/dxdiagn/arm64ec-windows/dxdiagn.dll"
+    if [ -f "$f" ] && ! python3 "$R/tools/patch-wine-dxdiagn-directshow.py" --verify "$f"; then
+        echo "::warning::dxdiagn.dll failed its check (no DirectShow patch); not shipped"
+        rm -f "$f"
+    fi
+fi
 for d in $OPT; do
     f="$B/dlls/$d/arm64ec-windows/$d.dll"
     if [ -f "$f" ]; then
@@ -721,6 +936,33 @@ PY
         echo "::warning::$d-optin.dll did not build; env.MADEIRA_OPTIN_DLLS = $d does nothing"
     fi
 done
-echo "::notice::built $built extra Wine DLLs for arm64ec${failed:+ (failed:$failed)}"
+if [ -n "$ECC" ]; then
+    f="$B/programs/cmd/arm64ec-windows/cmd.exe"
+    if [ -f "$f" ]; then
+        cp "$f" "$SHIP/cmd.exe.tmp"
+        "$MINGW/llvm-strip" "$SHIP/cmd.exe.tmp"
+        if python3 - "$SHIP/cmd.exe.tmp" <<'PY'
+import struct, sys
+p = sys.argv[1]; d = open(p, 'rb').read()
+pe = struct.unpack_from('<I', d, 0x3c)[0]
+if d[pe:pe + 4] != b'PE\0\0' or struct.unpack_from('<H', d, pe + 4)[0] != 0x8664:
+    sys.exit(1)
+target = struct.unpack_from('<I', d, pe + 24 + 56)[0] + 0x10000
+if len(d) < target:
+    open(p, 'ab').write(b'\0' * (target - len(d)))
+PY
+        then
+            mv "$SHIP/cmd.exe.tmp" "$SHIP/cmd.exe"
+            echo "::notice::cmd.exe for ARM64EC sessions (Wine's programs/cmd built for arm64ec): built"
+        else
+            rm -f "$SHIP/cmd.exe.tmp"
+            echo "::warning::cmd.exe for ARM64EC sessions is not a 0x8664 image; not shipped (ARM64EC sessions keep the aarch64 cmd.exe)"
+        fi
+    else
+        echo "::warning::cmd.exe for ARM64EC sessions did not build; ARM64EC sessions keep the aarch64 cmd.exe"
+    fi
+fi
+echo "::notice::built $built extra Wine DLLs for arm64ec${failed:+ (failed:$failed)}$([ "$STALE_EXTRAS" = 1 ] && echo " (extras of an earlier run rebuilt: MADEIRA_EXTRAS_REBUILD=1)")"
 [ -n "$failed" ] && grep -m 10 "error" "$B.build.log"
+[ "${MADEIRA_EXTRAS_REBUILD:-0}" = 1 ] && [ -z "$failed" ] && extras_stamp > "$EXTRAS_STAMP_FILE"
 exit 0

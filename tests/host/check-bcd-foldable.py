@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright 2026 thebcd69 (BCD)
 # BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+# Portions copyright 2026 Paulo Eduardo Correa (pauloec): the native iPhone Duo interface (Liquid Glass, system tabs, controller navigation, Windows desktop on Home), from thebcd69/bcd-games pull request #43; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 """Experimental support for the foldable iPhone, iPhone Duo (BCDFoldable.swift, BCDFoldableLive.swift, BCDFoldableSettings.swift).
 
 Owner's rule (2026-10-25): nothing that works today may change. Every new behaviour runs only on the foldable model (its
@@ -80,12 +81,12 @@ for path in sorted(APP.rglob("*")):
     if path.suffix not in (".swift", ".m", ".mm", ".c", ".h") or path.name in ("BCDFoldable.swift", "BCDFoldableLive.swift", "BCDFoldableSettings.swift", "BCDFoldableUI.swift"):
         continue
     for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
-        if names.search(line):
+        if names.search(line) and not line.strip().startswith("//"):   # code lines only: comments may name it
             where.setdefault(path.name, []).append(line.strip())
 # MCD (ausfowler/bcd-games, 2026-11-02): BCDFrontEnd's MCDDuo reads the model once (the Duo's top bar), by the device only.
-check("only four files outside the new ones mention it: ContentView (two lines), GuestDisplay and BCDSettingsSections, one hook each, "
-      "and MCD's BCDFrontEnd (MCDDuo, the device only, never the switch)",
-      {k: len(v) for k, v in where.items()} == {"ContentView.swift": 2, "GuestDisplay.swift": 1, "BCDSettingsSections.swift": 2,
+check("only four files outside the new ones mention it: ContentView (the two hooks, the two gates of the tabletop pose and the touchpad's gate), "
+      "GuestDisplay and BCDSettingsSections, one hook each, and MCD's BCDFrontEnd (MCDDuo, the device only, never the switch)",
+      {k: len(v) for k, v in where.items()} == {"ContentView.swift": 5, "GuestDisplay.swift": 1, "BCDSettingsSections.swift": 2,
                                                "BCDFrontEnd.swift": 1}
       and where.get("BCDFrontEnd.swift") == ["static let isThisPhone = BCDFoldableDevice.isThisDevice"], where)
 content = (APP / "ContentView.swift").read_text()
@@ -93,12 +94,27 @@ check("the game view's hook tests the gate first and sits at the end of the layo
       re.search(r"winios_set_compositor_frame\(full\.minX, full\.minY, full\.width, full\.height\)\n"
                 r"            if BCDFoldable\.active \{ BCDFoldableLive\.layoutPass\(self, in: w\) \}", content) is not None
       and content.count("BCDFoldableLive.layoutPass") == 1)
-check("... and the rest of that layout pass is as it was",
-      "    override func layoutSubviews() {\n        super.layoutSubviews()\n        if let w = window {\n            applyDisplayMode(reason: \"layout\")\n"
-      "            let full = convert(bounds, to: w)\n" in content)
-check("the root hook is one modifier on the root Group, before the navigation title; the lines around it are as they were",
-      re.search(r"startDock: \{ startDock\(\$0, compactPool: \$1\) \}\)\n                \}\n            \}\n            \.modifier\(BCDFoldableWatch\(\)\)[^\n]*\n            \.navigationTitle\(\"BCD\"\)", content) is not None
-      and content.count("BCDFoldableWatch()") == 1)
+check("... and the rest of that layout pass is as it was, but for the tabletop pose (the fold read first, the compositor frame from the game's region)",
+      "    override func layoutSubviews() {\n        super.layoutSubviews()\n        if let w = window {\n            FoldTabletop.shared.update()\n            applyDisplayMode(reason: \"layout\")\n"
+      "            if tvNote != nil { updateTVNote() }\n            let full = compositorFrame(in: w)\n" in content
+      # TV mode (2026-11-26, BCDTVOutputLive.swift): without an external display the compositor frame is still the game's region
+      and "        if let tv = BCDTVOutputLive.window { return tv.bounds }\n        return convert(surfaceArea, to: w)\n" in content)
+# the tabletop pose (iPhone Duo; thebcd69/bcd-games#31): gated like the rest, the hinge API only where the SDK has it
+fold_class = content[content.index("@MainActor final class FoldTabletop"):content.index("// SwiftUI-hosted placeholder: geometry + touch input only.")]
+outside = re.sub(r"#if BCD_SDK_IOS27_1.*?#endif", "", fold_class, flags=re.S)
+check("the tabletop pose reads the fold only behind the gate (model and experimental switch) and only where the SDK has the hinge API",
+      fold_class.count("guard BCDFoldable.active else { return }") == 2
+      and fold_class.count("#if BCD_SDK_IOS27_1") == 2 and fold_class.count("#endif") == 2
+      and "UIHingeInteraction" in fold_class and "reservedRegions" in fold_class
+      and "UIHingeInteraction" not in outside and "reservedRegions" not in outside
+      and fold_class.count("@available(iOS 27.1, *)") == 0 and fold_class.count("#available(iOS 27.1, *)") == 2)
+pbx = (R / "app/Madeira.xcodeproj/project.pbxproj").read_text()
+check("the build setting turns BCD_SDK_IOS27_1 on only for an iPhone OS 27 SDK (Debug and Release)",
+      pbx.count('"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphoneos27.*]" = "$(inherited)') == 2 and pbx.count("BCD_SDK_IOS27_1") == 2)
+check("the scene follower stays on the shared session content and native navigation is Duo-only",
+      content.count(".modifier(BCDFoldableWatch())") == 1
+      and "if BCDDuoFeatures.active {\n            appChrome(rootContent)" in content
+      and 'NavigationStack {\n                appChrome(rootContent\n                    .navigationTitle("BCD")' in content)
 display = (APP / "GuestDisplay.swift").read_text()
 # Fork (ausfowler/bcd-games): the screen is read from the foreground scene (the Duo's cover or inner display), and the
 # foldable support's inner-display shape is the first read only (App.init, before there are scenes) when its switch is on.
@@ -110,16 +126,41 @@ check("the Resolution screen's hook is the first code of its UIKit branch (the s
                 r"        return Screen\(points: CGSize\(width: max\(b\.width, b\.height\), height: min\(b\.width, b\.height\)\),\n", display) is not None
       and "static func screen(active: Bool) -> (points: CGSize, pixels: CGSize)? {\n        active ? (innerPoints, innerPixels) : nil" in pure)
 sections = (APP / "BCDSettingsSections.swift").read_text()
-check("Settings › Graphics adds its group only on the foldable model, after the Display group and before the restart note",
-      re.search(r"\n            if BCDFoldableDevice\.isThisDevice \{[^\n]*\n                BCDSettingsGroup\(title: \"Foldable iPhone\"\) \{ BCDFoldableSettingsRow\(\) \}\n            \}\n"
-                r"            if backend\.restartNeeded \{ BCDSettingsNotice\(text: bcdSettingsRestartNote\) \}\n", sections) is not None
-      and "var displaySwitchesShown: Bool { get }" in sections)
+check("Settings exposes the Duo-only interface and gameplay switches inside the model gate",
+      'if BCDFoldableDevice.isThisDevice {' in sections
+      and 'BCDSettingsGroup(title: "Foldable iPhone")' in sections
+      and "BCDDuoEnhancementsSettingsRow()" in sections and "BCDFoldableSettingsRow()" in sections)
 check("the gate is read once per run and holds the model and the switch", "static let active: Bool = BCDFoldableSwitch.gate(machine: BCDFoldableDevice.machine, stored: BCDFoldableSwitch.stored)" in pure)
 check("the switch is off by default", "static let defaultOn = false" in pure)
 check("the model table has the one identifier", 'static let identifiers: [String] = ["iPhone19,4"]' in pure)
 check("the pure part needs no UIKit, no engine type and no logging", not re.search(r"import UIKit|import SwiftUI|LogStore|MadeiraConfig|LibraryModel|fputs|print\(", pure))
 check("the switch row keeps its answer in UserDefaults, not in bcd.cfg (no catalog entry is needed)",
       "UserDefaults.standard" in pure and "MadeiraConfig" not in row and "MadeiraConfig" not in pure)
+
+# the touchpad below the fold (2026-11-20, the owner): a gesture that starts below the fold takes the trackpad path, behind the same gate
+pad_fn = content[content.index("private func padBegins("):content.index("override func touchesBegan(")]
+check("the touchpad starts only behind the gate, in the tabletop pose, with the first finger(s) of a gesture below the fold and the touchpad on",
+      "guard BCDFoldable.active, let below = FoldTabletop.shared.bottom, let w = window, let t = touches.first else { return false }" in pad_fn
+      and "guard mine.count == touches.count," in pad_fn
+      and "BCDTabletopTouchpad.owns(t.location(in: w), below: below, on: BCDTabletopTouchpad.on) else { return false }" in pad_fn)
+check("only a touchpad gesture counts its own fingers; every other gesture counts every touch as before",
+      "let all = padGesture ? (event?.touches(for: self) ?? []) : (event?.allTouches ?? [])" in content)
+handlers = {ph: content[content.index(f"override func touches{ph}("):] for ph in ("Began", "Moved", "Ended", "Cancelled")}
+check("each touch handler passes a touchpad gesture by the touch-to-mouse gate, Tap to click and Windows touch, to the trackpad path",
+      all(f"guard let touches = pad ? touches : tmgFilter(touches, .{ph.lower()}) else {{ return }}" in handlers[ph][:1300]
+          and "&& !pad && !onTV {" in handlers[ph][:1300] and "guard pad || onTV || desktopMode || !InputSettings.shared.directTouch else {" in handlers[ph][:1300]
+          for ph in handlers))
+check("a touchpad gesture starts in touchesBegan and ends with its last finger, or on a cancel",
+      "if !padGesture && padBegins(touches, event) { padGesture = true }" in handlers["Began"][:1300]
+      and "defer { if pad && activeTouches(event).isEmpty { padGesture = false } }" in handlers["Ended"][:700]
+      and "defer { if pad { padGesture = false } }" in handlers["Cancelled"][:700])
+check("the pad's surface is drawn under the controls only in the tabletop pose, never in the editor, and takes no touch",
+      "if let pad = fold.bottom, !m.editing, !library.blocksGameplayTouch, BCDTabletopTouchpad.on {\n                        BCDTabletopTouchpadSurface(area: pad, screen: geo.size)" in content
+      and ".allowsHitTesting(false)" in ui[ui.index("struct BCDTabletopTouchpadSurface"):])
+check("Settings has the touchpad's switch in the foldable iPhone's group; it is kept in UserDefaults and on by default",
+      "BCDFoldableSettingsRow()\n                    BCDTabletopTouchpadSettingsRow()" in sections
+      and 'static let key = "bcd.foldable.touchpad"' in pure and '!= "0"' in pure[pure.index("enum BCDTabletopTouchpad"):]
+      and "BCDTabletopTouchpad.store(value)" in row)
 
 # ---------------------------------------------------------------- 4. the engine side only follows
 check("the engine side has one entry point, layoutPass", len(re.findall(r"^\s+static func layoutPass", live, re.M)) == 1
@@ -140,8 +181,8 @@ check("it decides from the width alone, through the pure rule, and does nothing 
       "BCDFoldableLayout.compact(forWidth: width)" in ui and "guard want != window.traitOverrides.contains(UITraitHorizontalSizeClass.self) else { return false }" in ui)
 check("a window that appears later gets what the others have, when it becomes visible",
       "UIWindow.didBecomeVisibleNotification" in ui and "apply(wanted, to: window)" in ui)
-check("the root modifier adds the probe only when the gate is open and gives the content as it is otherwise",
-      re.search(r"if BCDFoldable\.active \{\n            content\.background\(BCDFoldableProbe\(\)\)\n        \} else \{\n            content\n        \}", ui) is not None)
+check("the Duo interface flag and existing experimental gate can adapt Duo; other devices keep their content",
+      re.search(r"if !BCDDuoFeatures\.active && BCDFoldable\.active \{\n            content\.background\(BCDFoldableProbe\(\)\)\n        \} else \{\n            content\n        \}", ui) is not None)
 check("the probe is clear, untouchable and reads the window's width",
       "isUserInteractionEnabled = false" in ui and "backgroundColor = .clear" in ui and "Double(window.bounds.width)" in ui)
 check("the follower reads no UIScreen.main and asks for no orientation or geometry",
@@ -149,9 +190,14 @@ check("the follower reads no UIScreen.main and asks for no orientation or geomet
 
 # ---------------------------------------------------------------- 5. as before
 plist = plistlib.loads((APP / "Info.plist").read_bytes())
-check("Info.plist is as it was: three orientations, no UIRequiresFullScreen, no iPad orientation key, no scene manifest",
+# TV mode (2026-11-26, BCDTVOutput.swift): the scene manifest names only the external display's scene; the app's own scene keeps
+# what SwiftUI makes, one scene, as without a manifest.
+manifest = plist.get("UIApplicationSceneManifest", {})
+check("Info.plist is as it was: three orientations, no UIRequiresFullScreen, no iPad orientation key, and a scene manifest with only the TV's scene",
       plist["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
-      and "UIRequiresFullScreen" not in plist and "UISupportedInterfaceOrientations~ipad" not in plist and "UIApplicationSceneManifest" not in plist)
+      and "UIRequiresFullScreen" not in plist and "UISupportedInterfaceOrientations~ipad" not in plist
+      and manifest.get("UIApplicationSupportsMultipleScenes") is False
+      and list(manifest.get("UISceneConfigurations", {})) == ["UIWindowSceneSessionRoleExternalDisplayNonInteractive"])
 pbx = (R / "app/Madeira.xcodeproj/project.pbxproj").read_text()
 check("the Xcode project builds the four files", all(f"{n} in Sources" in pbx and pbx.count(n) >= 4
                                                     for n in ("BCDFoldable.swift", "BCDFoldableLive.swift", "BCDFoldableSettings.swift", "BCDFoldableUI.swift")))
@@ -161,6 +207,32 @@ check("the preview build leaves the engine side out and keeps the gate and the S
       'ENGINE_BOUND |= {"BCDFoldableLive.swift"}' in prev and "BCDFoldable.swift" not in re.search(r"ENGINE_BOUND = \{[^}]*\}", prev).group(0))
 strings = re.sub(r"//[^\n]*", "", pure + live + row + ui)
 check("no Madeira in what a person reads", "Madeira" not in strings)
+# ---------------------------------------------------------------- 6. the top bar on a narrow landscape screen (2026-11-20)
+# The Duo's outer display is 678 pt wide in landscape: the bar ran off the right edge (the settings button cut), seen in the
+# iPhone Duo simulator. The bar is measured, not guessed: only a bar wider than the screen under it switches the update chip
+# to "Update" and leaves the controller's name out; a bar that fits is the bar it always was (the inner display, pixel for
+# pixel in the simulator, 2026-11-20).
+fe = (APP / "BCDFrontEnd.swift").read_text()
+check("the top bar measures itself and the screen under it",
+      ".onGeometryChange(for: CGFloat.self) { $0.size.width } action: { topBarWidth = $0; fitTopBar() }" in fe
+      and ".onGeometryChange(for: CGFloat.self) { $0.size.width } action: { shellWidth = $0; fitTopBar() }" in fe)
+check("only a bar wider than the screen goes tight, and it comes back once the screen is as wide as it needed",
+      "if topBarWidth > shellWidth + 0.5 { topBarNeeds = topBarWidth }" in fe and "} else if shellWidth >= topBarNeeds {\n            topBarNeeds = 0" in fe
+      and "private var topBarTight: Bool { topBarNeeds > 0 && shellWidth < topBarNeeds }" in fe)
+check("what the bar holds re-measures it (a controller, JIT, the Downloads badge)",
+      all(f".onChange(of: {k}) {{ _, _ in topBarNeeds = 0 }}" in fe for k in ("focus.controllerActive", "store.system.jit", "store.downloads.isEmpty")))
+check("tight: the short update chip, no memory chip, no controller name; the upright phone's title bar is never tight",
+      "statusChips(tight: topBarTight)" in fe and "statusChips(tight: false)" in fe
+      and "BCDUpdateChip(compact: (layout == .phonePortrait && system.jit != .on) || tight)" in fe
+      and "if layout != .phonePortrait, !tight, let name = system.controllerName {" in fe
+      and "if layout == .pad, !tight, let limit = system.memoryLimitBytes {" in fe)
+check("the Duo interface's update chip sits outside the system's shared glass on iOS 26 (it could hardly be read there)",
+      "ToolbarItem(placement: .primaryAction) {\n                        BCDUpdateChip { settingsSection = .updates; settingsRequest += 1; select(.settings) }\n                    }\n                    .sharedBackgroundVisibility(.hidden)" in fe
+      and "if #available(iOS 26.0, *) {" in fe)
+check("upright, the tab bar's ground and line reach both sides; an iPhone without side insets is unchanged",
+      ".ignoresSafeArea(edges: [.bottom, .leading, .trailing])" in fe
+      and ".overlay(alignment: .top) { Rectangle().fill(BCDStyle.stroke).frame(height: 1) }\n                .ignoresSafeArea" in fe)
+
 wf = (R / ".github/workflows/build-ipa.yml").read_text()
 check("the workflow runs this check", "tests/host/check-bcd-foldable.py" in wf)
 sys.exit(0 if ok else 1)

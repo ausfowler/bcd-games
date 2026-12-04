@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Jfishin, 125hz
 // Madeira Converter Exception: see LICENSE-EXCEPTION.md
+// Portions copyright 2026 NevesHenry: cdnRotationEnabled, taken from https://github.com/willfaust/Madeira (pull request #620, commit ffd0ae51), November 2026.
 // Modified by BCD (thebcd69), 2026-10-22: Steam DLC support (BCDSteamDLC/): `dlc`, and the DLC request a download carries
 // (`run`). A game nothing was chosen for, with no DLC installed, downloads as before.
 // Modified by BCD (thebcd69), 2026-11-05: a game's version (beta branches): the game's branches (`SteamOwnedGame.branches`), `refreshBranches`,
 // `enterBetaCode`, the branch-aware update check and the chosen branch in `run`. A game whose player picked no beta downloads as before.
 // Modified by BCD (thebcd69), 2026-11-05: Steam Workshop (BCDSteamWorkshop/): `SteamOwnedGame.workshop`, the Workshop's calls over the app's own
 // connection (`workshopCall`, `downloadWorkshopItem`), and its downloads stopping when a game session starts.
+// Modified by BCD (thebcd69), 2026-11-13: one app's licence asked of the account's list and a download for BCD's own use (`licenceNow`,
+// `downloadForApp`), for Lossless Scaling's frame generation (BCDLosslessLive.swift). Nothing calls them for a game's download.
 // Portions copyright 2026 ft7t8drgwf-wq, wamei, 125hz and alantangok: code taken from https://github.com/willfaust/Madeira (pull requests #237, #381, #382, #404, #490, #491 and 2 more)
 // under GPL-3.0-or-later and modified for BCD in October and November 2026. See THIRD-PARTY-NOTICES.md.
+// Portions copyright 2026 Connor Gow, intraducine and David Brookes: code taken from https://github.com/willfaust/Madeira (pull request #464)
+// under GPL-3.0-or-later and modified for BCD in November 2026 (a download's library keeps BCD's DLC, version and resume steps;
+// paused downloads come back from every library; a drive plugged in since the start is opened before a download). See THIRD-PARTY-NOTICES.md.
 //
 // The library and download model is adapted from the account model built
 // around Jfishin's Madeira Steam client (used with the author's permission,
@@ -195,6 +201,10 @@ struct SteamPlaytime: Codable, Equatable, Sendable {
     /// Madeira Dock holds the account: from before its sign-in transfer is
     /// written until its session ended (or its start failed).
     private(set) var heldForDock = false
+    /// Branch steam-client (2026-11-21, M1): a Steam for Windows session holds the account the same way: Valve's own client signs in
+    /// in its window, some time after the session began, and may stay signed in until it ends. From before that session starts until
+    /// it has ended (or its start failed); nothing else sets it.
+    private(set) var heldForDesktopClient = false
     private var closing: Task<Void, Never>?
 
     /// `close` logs the app's connection off and returns once its socket is
@@ -223,6 +233,16 @@ struct SteamPlaytime: Codable, Equatable, Sendable {
 
     /// Madeira Dock's session ended, or its start failed.
     func releaseDock() { heldForDock = false }
+
+    /// A Steam for Windows session is about to start: returns only once the app's connection is logged off and closed. Until
+    /// `releaseDesktopClient()` the connection stays closed whatever else happens.
+    func holdForDesktopClient() async {
+        heldForDesktopClient = true
+        await close().value
+    }
+
+    /// The Steam for Windows session ended, or its start failed.
+    func releaseDesktopClient() { heldForDesktopClient = false }
 
     /// Round 630 (agent A1 S17; Muv-Luv photonflowers PYVTE8, build 625): runs `work` and answers true when it ends within `seconds`,
     /// false when the time runs out first. Nothing is cancelled: the work goes on by itself either way.
@@ -256,10 +276,10 @@ struct SteamPlaytime: Codable, Equatable, Sendable {
         reopenConnection()
     }
 
-    /// Lets the app's connection back when no game session runs and Dock does
-    /// not hold the account. Returns whether it reopened.
+    /// Lets the app's connection back when no game session runs and neither Dock nor a
+    /// Steam for Windows session holds the account. Returns whether it reopened.
     @discardableResult func reopen(sessionRunning: Bool) -> Bool {
-        guard !open, !sessionRunning, !heldForDock else { return false }
+        guard !open, !sessionRunning, !heldForDock, !heldForDesktopClient else { return false }
         open = true
         closing = nil
         reopenConnection()
@@ -304,7 +324,14 @@ final class SteamOwnedLibrary: ObservableObject {
     private lazy var gate = SteamConnectionGate(close: { [session] in await session.suspend() },
                                                 reopen: { [session] in session.resume() })
     private lazy var fetcher = SteamLibraryFetcher(session: session)
-    private lazy var downloader = DepotDownloader(session: session)
+    /// On by default (upstream Madeira #620). env.MADEIRA_STEAM_CDN_ROTATE = 0 restores ordering the content servers by
+    /// failure count first: one failure sends a server behind every server with none. Read once, when the downloader is made.
+    static var cdnRotationEnabled: Bool { SteamSignIn.flag("MADEIRA_STEAM_CDN_ROTATE", default: true) }
+    private lazy var downloader: DepotDownloader = {
+        let downloader = DepotDownloader(session: session)
+        downloader.rotatesContentServers = Self.cdnRotationEnabled
+        return downloader
+    }()
     /// BCD's DLC support (BCDSteamDLC/): the owned DLC of a game, the player's choice, and the DLC part of each download.
     private(set) lazy var dlc = SteamDLCService(fetcher: fetcher, choicesFile: Self.supportFolder.appendingPathComponent("steam-dlc.json"),
                                                 canConnect: { [unowned self] in Self.enabled && self.signedIn && !self.inSession },
@@ -325,7 +352,23 @@ final class SteamOwnedLibrary: ObservableObject {
     // MARK: Files
 
     static var drive: URL { MadeiraDock.drive }
-    static var steamApps: URL { SteamInstallPaths.steamApps(drive: drive) }
+    /// The library downloads go to: drive_c's own, or the external drive picked
+    /// in Settings › External drives.
+    static var installLibrary: String { ExternalDrives.steamInstallLibrary ?? SteamInstallPaths.libraryRelative }
+    static var steamApps: URL { drive.appendingPathComponent(installLibrary, isDirectory: true) }
+    /// Library chosen for one download (the install sheet's Install on), kept
+    /// through completion, so offline repairs and resumes use the same place.
+    private static let targetsKey = "steam-install-targets"
+    private var targets: [Int: String] = (UserDefaults.standard.dictionary(forKey: "steam-install-targets") as? [String: String] ?? [:])
+        .reduce(into: [:]) { if let id = Int($1.key) { $0[id] = $1.value } }
+    private func setTarget(_ appID: Int, _ library: String?) {
+        targets[appID] = library
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: targets.map { (String($0.key), $0.value) }), forKey: Self.targetsKey)
+    }
+    /// The library a download of `appID` goes to.
+    func library(for appID: Int) -> String { targets[appID] ?? Self.installLibrary }
+    func installMoved(_ appID: Int, to library: String) { setTarget(appID, library) }
+    func steamApps(for appID: Int) -> URL { Self.drive.appendingPathComponent(library(for: appID), isDirectory: true) }
     private static var supportFolder: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("Madeira", isDirectory: true)
@@ -500,16 +543,20 @@ final class SteamOwnedLibrary: ObservableObject {
 
     // MARK: Steam Cloud (docs/STEAM_CLOUD.md)
 
-    /// Steam Cloud is on unless Settings › Steam Cloud saves turns it off, kept in
+    /// Steam Cloud is on unless Settings › Accounts › Steam Cloud saves turns it off, kept in
     /// bcd.cfg as `env.MADEIRA_STEAM_CLOUD = 0` (SteamCloudSetting). Off: no checks, no section.
     static var cloudEnabled: Bool { enabled && SteamSignIn.flag("MADEIRA_STEAM_CLOUD", default: true) }
     /// `env.MADEIRA_STEAM_CLOUD_AUTO = 0`: compare only; nothing is copied
     /// either way without the user asking on the game's page.
     static var cloudAutomatic: Bool { SteamSignIn.flag("MADEIRA_STEAM_CLOUD_AUTO", default: true) }
-    /// `env.MADEIRA_STEAM_CLOUD_REMOTECACHE = 1`: after each comparison Valve's client's
-    /// remotecache.vdf is rewritten from the device (SteamRemoteCache). Off unless set: the file is
-    /// then left as the client wrote it, which is what every game BCD runs has seen so far.
-    static var cloudRemoteCache: Bool { SteamSignIn.flag("MADEIRA_STEAM_CLOUD_REMOTECACHE", default: false) }
+    enum CloudRemoteCacheMode: String { case off, whenMissing = "when-missing", always }
+    /// `env.MADEIRA_STEAM_CLOUD_REMOTECACHE`: Valve's client's remotecache.vdf, rewritten from the device after a comparison
+    /// (SteamRemoteCache). Unset: only when a save identical on the device and in the cloud is missing from the list, which is
+    /// when a game in a Dock session sees no saves (Isaac, Don't Starve). 0: never. 1: after every comparison.
+    static var cloudRemoteCacheMode: CloudRemoteCacheMode {
+        guard let value = SteamSignIn.setting("MADEIRA_STEAM_CLOUD_REMOTECACHE") else { return .whenMissing }
+        return value.trimmingCharacters(in: .whitespaces) == "0" ? .off : .always
+    }
 
     /// Steam Cloud state of the games checked in this app run, by App ID.
     @Published private(set) var cloud: [Int: SteamCloudState] = [:]
@@ -623,11 +670,13 @@ final class SteamOwnedLibrary: ObservableObject {
         let steamID = session.steamID
         guard let info = try await fetcher.fetchAppInfo(appID: UInt32(appID)) else { return nil }
         let drive = Self.drive
+        let external = try ExternalDrives.externalRoot(for: game.library)
+        let install = try ExternalDrives.nativeURL(game.library + "/common/" + game.installDir)
         let paths = SteamCloudPaths(
             drive: drive, userFolder: user.url,
-            installFolder: drive.appendingPathComponent(game.library + "/common/" + game.installDir, isDirectory: true),
+            installFolder: install,
             remoteFolder: MadeiraDock.clientRoot.appendingPathComponent("userdata/\(steamID & 0xFFFF_FFFF)/\(appID)/remote", isDirectory: true),
-            steamID: steamID, overrides: info.rootOverrides)
+            steamID: steamID, overrides: info.rootOverrides, externalLibraryRoot: external?.root, externalLibraryID: external?.identity)
         return (info, paths)
     }
 
@@ -640,12 +689,33 @@ final class SteamOwnedLibrary: ObservableObject {
     }
 
     private var cloudBusy: Set<Int> = []
+    private var deleting: Set<Int> = []
+    var hasStorageWork: Bool {
+        hasActiveDownload || !cloudBusy.isEmpty || !deleting.isEmpty || cloud.values.contains { $0.phase == .checking }
+            || !SteamWorkshopModel.shared.jobs.isEmpty   // BCD: a Workshop item downloading or being removed
+    }
+    /// BCD: a drive was removed in Settings: the downloads that were to go there forget it (their partial files stay on the drive),
+    /// and a paused one that can no longer resume is dropped from the list.
+    func forgetTargets(onDrive name: String) {
+        for (id, library) in targets where ExternalDrives.driveName(library: library) == name {
+            setTarget(id, nil)
+            if downloads[id]?.state == .paused { downloads[id] = nil }
+        }
+    }
+    func externalStorageReconnected() {
+        for (id, var state) in cloud where SteamGamesModel.shared.games.contains(where: { $0.id == id && ExternalDrives.driveName(library: $0.library) != nil }) {
+            state.retryFailedCheck(); cloud[id] = state
+        }
+        // BCD: a paused download on a drive comes back once the drive is open (start() may have run before it was).
+        if started, signedIn { restorePartialDownloads() }
+    }
 
     /// Compares the game's cloud saves with the prefix and returns what to do
     /// about the differences. Reads only (it records files found identical).
     @discardableResult
     func checkCloud(_ appID: Int) async -> SteamCloudPlan? {
         guard Self.cloudEnabled, signedIn, !cloudBlocked else { return nil }
+        guard !deleting.contains(appID), GameMover.shared.moving == nil else { return nil }
         var state = cloud[appID] ?? SteamCloudState()
         state.phase = .checking
         cloud[appID] = state
@@ -655,8 +725,8 @@ final class SteamOwnedLibrary: ObservableObject {
             }
             let listing = try await cloudListing(appID)
             let saveFiles = context.info.saveFiles, paths = context.paths, drive = Self.drive
-            let result = await Task.detached(priority: .utility) { () -> (SteamCloudAudit, String?) in
-                let audit = SteamCloudAudit.run(listing: listing, saveFiles: saveFiles, paths: paths)
+            let result = try await Task.detached(priority: .utility) { () -> (SteamCloudAudit, String?) in
+                let audit = try SteamCloudAudit.run(listing: listing, saveFiles: saveFiles, paths: paths)
                 // Every cloud file missing and nothing local: the game may keep its saves elsewhere.
                 var elsewhere: String?
                 if audit.cloudFiles > 0, audit.count(.cloudOnly) == audit.cloudFiles, audit.count(.localOnly) == 0,
@@ -665,15 +735,26 @@ final class SteamOwnedLibrary: ObservableObject {
                 }
                 return (audit, elsewhere)
             }.value
+            _ = try paths.validateInstallURL(paths.installFolder)
             let audit = result.0
             // Valve's client in a session shows the game only the files its list
             // names (SteamRemoteCache); not while that client runs.
-            if Self.cloudRemoteCache, !inSession, let written = SteamRemoteCache.write(appID: appID, audit: audit, paths: paths) {
-                SteamLog.event("[steam-cloud] app=\(appID) remotecache synced=\(written.synced) device-only=\(written.local) dropped=\(written.dropped) change=\(audit.changeNumber)")
+            // madeira-bcd (round 714, D1-S1): by default only when the list misses a save the device and the cloud both hold.
+            let cacheMode = Self.cloudRemoteCacheMode
+            if cacheMode != .off, !inSession, cacheMode == .always || SteamRemoteCache.listMisses(audit: audit, paths: paths),
+               let written = SteamRemoteCache.write(appID: appID, audit: audit, paths: paths) {
+                SteamLog.event("[steam-cloud] app=\(appID) remotecache synced=\(written.synced) device-only=\(written.local) dropped=\(written.dropped) change=\(audit.changeNumber) mode=\(cacheMode.rawValue)")
+            }
+            // madeira-bcd (round 714, D1-S1 (d)): counts only, no file names. Roots of cloud paths this prefix cannot map (a save made on another OS).
+            let census = SteamRemoteCache.census(audit: audit, paths: paths)
+            if census.device > 0 || !audit.unmapped.isEmpty {
+                let unmappedRoots = Set(audit.unmapped.compactMap { SteamCloudPaths.split($0).root }).sorted().joined(separator: ",")
+                SteamLog.event("[steam-cloud] app=\(appID) remotecache listed=\(census.listed) device=\(census.device) missing=\(census.missing) unmapped-roots=\(unmappedRoots.isEmpty ? "-" : unmappedRoots)")
             }
             let plan = SteamCloudPlan.make(audit: audit, baseline: baseline(appID))
             recordBaseline(appID, settled: plan.settled)
             state.audit = audit; state.conflicts = plan.conflicts; state.checked = Date(); state.phase = .ready
+            state.pendingUp = plan.upload; state.pendingDown = plan.download   // madeira-bcd: for the page's list (BCDCloudPending)
             cloud[appID] = state
             let roots = Set(saveFiles.map(\.root)).sorted().joined(separator: ",")
             SteamLog.event("[steam-cloud] app=\(appID) \(audit.summary) patterns=\(saveFiles.count) roots=\(roots.isEmpty ? "-" : roots) overrides=\(context.info.rootOverrides.count) | plan download=\(plan.download.count) upload=\(plan.upload.count) ask=\(plan.conflicts.count)")
@@ -704,6 +785,7 @@ final class SteamOwnedLibrary: ObservableObject {
     /// device's (which are backed up first), or the device's replace the cloud's.
     func resolveCloud(_ appID: Int, useCloud: Bool) async {
         guard Self.cloudEnabled, !cloudBusy.contains(appID), let state = cloud[appID], state.phase == .ready, !state.conflicts.isEmpty else { return }
+        guard !deleting.contains(appID), GameMover.shared.moving == nil else { return }
         cloudBusy.insert(appID)
         defer { cloudBusy.remove(appID) }
         SteamLog.event("[steam-cloud] app=\(appID) choice=\(useCloud ? "cloud" : "device") files=\(state.conflicts.count)")
@@ -735,7 +817,7 @@ final class SteamOwnedLibrary: ObservableObject {
                 guard !inSession, Self.cloudEnabled else { throw CancellationError() }
                 guard let place = context.paths.location(cloudPath: entry.path) else { continue }
                 let file = try await cloudFile(appID, entry)
-                let url = SteamCloudPaths.resolve(base: place.base, parts: place.parts)
+                let url = try context.paths.resolve(base: place.base, parts: place.parts)
                 let existed = FileManager.default.fileExists(atPath: url.path)
                 let label = SteamCloudPaths.split(entry.path).root ?? "remote"
                 try SteamCloudTransfer.place(file, at: url, backupTo: backup, relative: [label] + place.parts, time: entry.cloudTime)
@@ -823,7 +905,7 @@ final class SteamOwnedLibrary: ObservableObject {
             for entry in wanted {
                 guard !cloudBlocked, Self.cloudEnabled else { throw CancellationError() }
                 guard let place = context.paths.location(cloudPath: entry.path) else { continue }
-                let url = SteamCloudPaths.resolve(base: place.base, parts: place.parts)
+                let url = try context.paths.resolve(base: place.base, parts: place.parts)
                 let file = try Data(contentsOf: url)
                 guard file.count <= SteamCloudTransfer.maxFileBytes else { throw SteamFileError.invalid("One save file exceeds the upload size limit.") }
                 let sha = Data(Insecure.SHA1.hash(data: file))
@@ -1081,6 +1163,37 @@ final class SteamOwnedLibrary: ObservableObject {
         reconcileSession()
     }
 
+    /// Branch steam-client (2026-11-21, M1): before a Steam for Windows session starts (BCDSteamDesktopLive.preLaunch): downloads
+    /// stop, and the app's own connection logs off and its socket closes, as before a Dock start. Valve's client signs in by itself,
+    /// in its own window; nothing of BCD's sign-in is handed to it. The connection stays closed until `desktopClientEnded()` and the
+    /// end of the session. Each wait is held to `dockStepLimit`, as prepareDock's.
+    func prepareDesktopClient() async {
+        let running = active?.task
+        let begin = Date()
+        sessionChanged(active: true)
+        if let running {
+            if await SteamConnectionGate.endsWithin(seconds: Self.dockStepLimit, { await running.value }) {
+                SteamLog.event(String(format: "[steam-depot] prepareDesktopClient: the stopped download ended after %.1f s", Date().timeIntervalSince(begin)))
+            } else {
+                SteamLog.event("[steam-depot] prepareDesktopClient: the stopped download did not end in \(Int(Self.dockStepLimit)) s; going on")
+            }
+        }
+        let gate = self.gate
+        if await SteamConnectionGate.endsWithin(seconds: Self.dockStepLimit, { await gate.holdForDesktopClient() }) {
+            SteamLog.event("[steam-library] connection closed for Steam for Windows")
+        } else {
+            SteamLog.event("[steam-library] the connection's close did not end in \(Int(Self.dockStepLimit)) s; Steam for Windows goes on")
+        }
+    }
+
+    /// The Steam for Windows session ended, or its start failed (LibraryModel.finish, BCDSteamDesktopLive): the connection comes
+    /// back once no session runs.
+    func desktopClientEnded() {
+        guard gate.heldForDesktopClient else { return }
+        gate.releaseDesktopClient()
+        reconcileSession()
+    }
+
     /// Whether a Wine session runs in this app run (any interface).
     private var sessionRunning: Bool {
         LibraryModel.shared.current != nil || wine_process_is_running() != 0 || wineserver_is_running() != 0
@@ -1261,7 +1374,7 @@ final class SteamOwnedLibrary: ObservableObject {
     }
 
     func hasPartialDownload(_ appID: Int) -> Bool {
-        DepotDownloader.hasPartialDownload(appID: UInt32(appID), steamApps: Self.steamApps)
+        DepotDownloader.hasPartialDownload(appID: UInt32(appID), steamApps: steamApps(for: appID))
     }
 
     /// The download list lives in memory, so a first-time install paused (or
@@ -1273,24 +1386,40 @@ final class SteamOwnedLibrary: ObservableObject {
     /// Off with `env.MADEIRA_STEAM_RESTORE_PAUSED = 0` (the list starts empty, as before).
     private func restorePartialDownloads() {
         guard SteamSignIn.flag("MADEIRA_STEAM_RESTORE_PAUSED", default: true) else { return }
-        let apps = Self.steamApps
+        // Every library a download can go to (BCD, with external drives): the default one and each download's own choice.
+        var libraries: [String] = []
+        for library in [Self.installLibrary] + targets.values.sorted()
+            where !libraries.contains(where: { $0.caseInsensitiveCompare(library) == .orderedSame }) { libraries.append(library) }
         var restored = 0
-        for (appID, progress) in DepotDownloader.partialDownloads(steamApps: apps) {
-            let id = Int(appID)
-            guard downloads[id] == nil,
-                  !FileManager.default.fileExists(atPath: apps.appendingPathComponent("appmanifest_\(id).acf").path)
-            else { continue }
-            downloads[id] = Download(state: .paused, progress: progress)
-            restored += 1
+        for library in libraries {
+            guard let apps = try? ExternalDrives.nativeURL(library) else { continue }
+            for (appID, progress) in DepotDownloader.partialDownloads(steamApps: apps) {
+                let id = Int(appID)
+                guard downloads[id] == nil, self.library(for: id).caseInsensitiveCompare(library) == .orderedSame,
+                      !FileManager.default.fileExists(atPath: apps.appendingPathComponent("appmanifest_\(id).acf").path)
+                else { continue }
+                downloads[id] = Download(state: .paused, progress: progress)
+                restored += 1
+            }
         }
         if restored > 0 { SteamLog.event("[steam-depot] restored paused downloads count=\(restored)") }
     }
 
     /// Installs or updates a game: queues it and starts when nothing else downloads.
-    func install(_ appID: Int) {
+    /// `library` picks where a new download goes; nil keeps the earlier choice
+    /// (or the default from Settings › External drives).
+    func install(_ appID: Int, library: String? = nil) {
         guard Self.enabled else { return }
+        guard !deleting.contains(appID), GameMover.shared.moving == nil else { error = "Wait for the file operation to finish."; return }
         guard signedIn else { error = "Downloading games needs a Steam sign-in."; return }
         if active?.id == appID || queue.contains(appID) { return }
+        let installed = SteamGamesModel.shared.games.first(where: { $0.id == appID })?.library
+        // BCD: a place on a drive that was removed in Settings is forgotten (it can never come back under that registration).
+        if let earlier = targets[appID], let name = ExternalDrives.driveName(library: earlier),
+           !ExternalDrives.shared.folders.contains(where: { $0.name == name }) { setTarget(appID, nil) }
+        let target = ExternalInstallTarget.select(existing: targets[appID], installed: installed, requested: library, fallback: Self.installLibrary)
+        guard SteamInstallPaths.isManaged(library: target) else { error = "The install library is invalid."; return }
+        setTarget(appID, target)
         if inSession {
             resumeAfterSession.insert(appID); downloads[appID] = Download(state: .paused); return
         }
@@ -1315,6 +1444,8 @@ final class SteamOwnedLibrary: ObservableObject {
     /// Stops a download. A first-time install also loses its partial files;
     /// an update of an installed game is only paused, never deleted.
     func cancelInstall(_ appID: Int, installed: Bool) {
+        guard !deleting.contains(appID), !cloudBusy.contains(appID), cloud[appID]?.phase != .checking,
+              GameMover.shared.moving == nil else { error = "Wait for the file operation to finish."; return }
         let running = active?.id == appID ? active?.task : nil
         pause(appID)
         downloads[appID] = nil
@@ -1322,11 +1453,21 @@ final class SteamOwnedLibrary: ObservableObject {
         // BCD DLC (owner, 2026-10-22: never remember the DLC answer, ask every time): a cancelled first install keeps no
         // DLC answer; the next Install asks again.
         dlc.choices.forget(appID)
-        let apps = Self.steamApps
+        let library = library(for: appID)
+        deleting.insert(appID)
         Task { @MainActor in
+            defer { deleting.remove(appID) }
             await running?.value
-            SteamInstallFiles.delete(appID: appID, folderName: game.folderName, steamApps: apps)
-            SteamLog.event("[steam-depot] cancelled app=\(appID) partial-files-removed=1")
+            do {
+                let apps = try ExternalDrives.nativeURL(library, write: true)
+                try SteamInstallFiles.delete(appID: appID, folderName: game.folderName, steamApps: apps)
+                setTarget(appID, nil)
+                SteamLog.event("[steam-depot] cancelled app=\(appID) partial-files-removed=1")
+            } catch ExternalStorageError.unavailable {
+                // BCD: the drive is not connected: its partial files stay there, and the next Install may choose another place.
+                setTarget(appID, nil)
+                SteamLog.event("[steam-depot] cancelled app=\(appID) partial-files-removed=0 reason=drive-missing")
+            } catch { self.error = "The partial install was kept: " + error.localizedDescription }
         }
     }
 
@@ -1342,18 +1483,29 @@ final class SteamOwnedLibrary: ObservableObject {
     /// Madeira Dock's own), with its library entry (its per-game settings).
     func uninstall(_ game: DockGame) {
         guard SteamInstallPaths.isManaged(library: game.library), !inSession else { return }
+        guard !deleting.contains(game.id), !cloudBusy.contains(game.id), cloud[game.id]?.phase != .checking,
+              GameMover.shared.moving == nil else { error = "Wait for the file operation to finish."; return }
+        let running = active?.id == game.id ? active?.task : nil
         pause(game.id); downloads[game.id] = nil
-        LibraryModel.shared.removeSteam(appID: game.id)
-        // A reinstall evaluates the game's one-time installs again.
-        DockInstallers.setRunsNext(game.id, true, prefix: MadeiraDock.prefix)
         // BCD DLC (owner, 2026-10-22): an uninstalled game keeps no DLC answer; a reinstall asks again.
         dlc.choices.forget(game.id)
-        let apps = Self.steamApps, id = game.id, folder = game.installDir
-        Task.detached(priority: .utility) {
-            SteamInstallFiles.delete(appID: id, folderName: folder, steamApps: apps)
-            await MainActor.run { SteamGamesModel.shared.refresh() }
+        deleting.insert(game.id)
+        Task { @MainActor in
+            defer { deleting.remove(game.id) }
+            await running?.value
+            do {
+                let apps = try ExternalDrives.nativeURL(game.library, write: true)
+                try await Task.detached(priority: .utility) {
+                    try SteamInstallFiles.delete(appID: game.id, folderName: game.installDir, steamApps: apps)
+                }.value
+                LibraryModel.shared.removeSteam(appID: game.id)
+                // A reinstall evaluates the game's one-time installs again.
+                DockInstallers.setRunsNext(game.id, true, prefix: MadeiraDock.prefix)
+                setTarget(game.id, nil)
+                SteamGamesModel.shared.refresh()
+                SteamLog.event("[steam-depot] uninstalled app=\(game.id)")
+            } catch { self.error = "The install could not be removed: " + error.localizedDescription }
         }
-        SteamLog.event("[steam-depot] uninstalled app=\(id)")
     }
 
     private func pump() {
@@ -1371,10 +1523,22 @@ final class SteamOwnedLibrary: ObservableObject {
     private func run(_ appID: Int) async {
         var outcome = SteamDownloadBackground.Outcome.paused
         do {
+            // The chosen drive is unplugged: fail rather than fill this device.
+            let library = library(for: appID)
+            // BCD: a drive plugged in since BCD started is opened first (ExternalDrives.mountAll, nothing while a game runs).
+            if let name = ExternalDrives.driveName(library: library) ?? (targets[appID] == nil ? ExternalDrives.steamInstallMissing : nil),
+               !ExternalDrives.isConnected(name) {
+                ExternalDrives.shared.mountAll()
+            }
+            if targets[appID] == nil, let missing = ExternalDrives.steamInstallMissing {
+                throw SteamDriveMissing(name: missing)
+            }
+            if let name = ExternalDrives.driveName(library: library), !ExternalDrives.isConnected(name) {
+                throw SteamDriveMissing(name: name)
+            }
             guard var info = try await fetcher.fetchInstallInfo(appID: UInt32(appID)) else {
                 throw SteamError.appInfoNotFound(UInt32(appID))
             }
-            try FileManager.default.createDirectory(at: SteamInstallPaths.common(drive: Self.drive), withIntermediateDirectories: true)
             // madeira-bcd (2026-10-22): env.MADEIRA_STEAM_CHUNK_SHA1 = 1 refuses a chunk whose SHA-1 differs from the manifest's;
             // off (the default), such a chunk is only logged (ChunkDigestCheck in DepotDownloader.swift).
             ChunkDigestCheck.shared.enforce = SteamSignIn.flag("MADEIRA_STEAM_CHUNK_SHA1", default: false)
@@ -1384,18 +1548,26 @@ final class SteamOwnedLibrary: ObservableObject {
             // The version the player picked (SteamBranch, Options › Version): the public build unless a beta was chosen; a beta's code is
             // checked with Steam again. Nothing is asked of Steam for the public build.
             try await fetcher.applyBranch(&info, branch: branchToDownload(appID), code: SteamBranch.code(appID))
-            let dlcRequest = await dlc.request(for: info, steamApps: Self.steamApps)
-            let folder = try await downloader.install(info, steamApps: Self.steamApps,
+            let steamApps = try ExternalDrives.nativeURL(library, write: true)
+            let common = try ExternalDrives.nativeURL(library + "/common", write: true)
+            _ = try ExternalDrives.nativeURL(library + "/common/" + SteamInstallFiles.safeFolderName(info.installDir.isEmpty ? "app_\(appID)" : info.installDir), write: true)
+            _ = try ExternalDrives.nativeURL(library + "/downloading/\(appID)", write: true)
+            try FileManager.default.createDirectory(at: common, withIntermediateDirectories: true)
+            SteamLog.event("[steam-depot] install app=\(appID) library=\(library)")
+            let dlcRequest = await dlc.request(for: info, steamApps: steamApps)
+            let folder = try await downloader.install(info, steamApps: steamApps,
                                                       ownedDepots: { [weak self] in try? await self?.fetcher.ownedDepotIDs() },
                                                       dlc: dlcRequest) { [weak self] progress in
                 self?.downloads[appID]?.progress = progress
                 SteamDownloadBackground.shared.progress(progress)
             }
             downloads[appID] = nil
+            // A new library on a drive is listed for Dock and Valve's client.
+            if library.hasPrefix("External/") { ExternalDrives.shared.refreshSteam() }
             // The install record is written last: the game is now "installed" for Dock, and it
             // gets its library entry (its Game details page and settings; an existing one is kept).
             LibraryModel.shared.upsertSteam(DockGame(id: appID, name: info.name, installDir: folder.lastPathComponent,
-                                                     library: SteamInstallPaths.libraryRelative, installed: true,
+                                                     library: library, installed: true,
                                                      customExecutables: false), title: info.name)
             SteamLog.event("[steam-depot] library entry app=\(appID)")
             SteamGamesModel.shared.refresh()
@@ -1408,6 +1580,11 @@ final class SteamOwnedLibrary: ObservableObject {
                 downloads[appID]?.state = .failed(SteamSignIn.message(error))
                 handleSessionError(error, context: "depot")
                 outcome = .failed(SteamSignIn.message(error))
+            } else if let missing = error as? SteamDriveMissing {
+                let message = "\(missing.name) is not connected. Plug it in and tap Try again, or stop the download and install the game on this device."
+                downloads[appID]?.state = .failed(message)
+                SteamLog.event("[steam-depot] failed app=\(appID) reason=drive-missing")
+                outcome = .failed(message)
             } else {
                 // Refused by the content servers: Try again asks Steam for new authorization.
                 if case SteamError.contentHTTP(let status) = error, status == 401 || status == 403 { downloader.forgetAuthorization() }
@@ -1421,6 +1598,30 @@ final class SteamOwnedLibrary: ObservableObject {
         SteamDownloadBackground.shared.downloadEnded(appID: appID, name: game(appID)?.name ?? "Steam game",
                                                      outcome: outcome, queueEmpty: queue.isEmpty)
         pump()
+    }
+
+    // MARK: Lossless Scaling (BCDLosslessLive.swift): one app's licence, and a download for BCD's own use
+
+    /// madeira-bcd: whether the signed-in account's licences hold `appID`, read again from the list Steam gave this connection (not
+    /// from the library's cache). Not while a game session holds the account's connection, and not without a sign-in.
+    func licenceNow(appID: UInt32) async throws -> Bool {
+        guard Self.enabled, signedIn else { throw SteamFileError.invalid("Sign in to Steam first.") }
+        guard !inSession else { throw SteamFileError.invalid("A game is running. Try again when it has ended.") }
+        fetcher.forgetOwnedApps()
+        return try await fetcher.ownedAppIDs().contains(appID)
+    }
+
+    /// madeira-bcd: downloads `appID` with the account's own licence into `steamApps`, a folder of BCD's own (not a Steam library: no
+    /// library entry is made and nothing is registered with Dock). Returns the folder the files are in.
+    func downloadForApp(appID: UInt32, steamApps: URL, progress: @escaping (SteamDownloadProgress) -> Void) async throws -> URL {
+        guard Self.enabled, signedIn else { throw SteamFileError.invalid("Sign in to Steam first.") }
+        guard !inSession else { throw SteamFileError.invalid("A game is running. Try again when it has ended.") }
+        guard active == nil else { throw SteamFileError.invalid("A game is downloading. Try again when it has finished or is paused.") }
+        guard let info = try await fetcher.fetchInstallInfo(appID: appID) else { throw SteamError.appInfoNotFound(appID) }
+        downloader.directoryFallback = SteamSignIn.flag("MADEIRA_STEAM_CDN_FALLBACK", default: true)
+        SteamLog.event("[steam-depot] app download for BCD's own use app=\(appID)")
+        return try await downloader.install(info, steamApps: steamApps,
+                                            ownedDepots: { [weak self] in try? await self?.fetcher.ownedDepotIDs() }, progress: progress)
     }
 
     // MARK: Messages
@@ -1445,8 +1646,29 @@ final class SteamOwnedLibrary: ObservableObject {
         case SteamError.disconnected: return "disconnected"
         case SteamError.contentHTTP(let status): return "http-\(status)"
         case SteamError.contentRefused(let status): return "refused-\(status)"
+        // Round 660 (M101; Lust Goddess PX0YJF): a reply that does not parse said only "SteamError"; the parser's own words are fixed texts
+        // (SteamProtoMessages.swift), so the line reads "failed reason=proto-it-ends-inside-a-number-field".
+        case SteamError.protobufError(let why): return "proto-" + why.replacingOccurrences(of: " ", with: "-")
+        // madeira-bcd (Porthole 1.3.1): a Steam Cloud file that did not check out says what arrived
+        case let cloud as SteamCloudTransfer.FetchError: return "cloud-\(cloud.kind) \(cloud.detail)"
+        // Round 669 (log gap, PH report 2026-11-17): 515 cloud lines and others said only "reason=SteamError" or "SteamFileError"; each
+        // case now has a fixed word (no account text: a sign-in failure's own words are not logged).
+        case SteamError.authenticationFailed: return "auth-failed"
+        case SteamError.invalidCredentials: return "credentials"
+        case SteamError.rateLimited: return "rate-limited"
+        case SteamError.accountDisabled: return "account-disabled"
+        case SteamError.rsaKeyFetchFailed: return "rsa-key"
+        case SteamError.qrCodeExpired: return "qr-expired"
+        case SteamError.authSessionExpired: return "session-expired"
+        case SteamError.invalidMessage: return "invalid-message"
+        case SteamError.appInfoNotFound: return "no-app-info"
+        case SteamError.decryptionFailed: return "decrypt"
+        case SteamFileError.invalid(let why): return "file-" + why.replacingOccurrences(of: " ", with: "-")
         case let url as URLError: return "url-\(url.code.rawValue)"
         default: return String(describing: type(of: error))
         }
     }
 }
+
+/// The external drive Steam downloads go to is not connected.
+struct SteamDriveMissing: Error { let name: String }

@@ -6,6 +6,7 @@
 import SwiftUI
 import UIKit
 import Combine
+import Network
 
 // Settings' live backends: the one part of Settings that touches the engine (it is listed in
 // tools/ui-preview.py's ENGINE_BOUND, so the preview app never compiles it). Every read and
@@ -34,7 +35,9 @@ extension BCDSettingsBackends {
                                                                   backHook: BCDSettingsSectionBack.shared.hook)) },
                                 .dock: { AnyView(BCDDockLiveSection(startDock: { BCDLiveStore.shared.startDock($0, $1) },
                                                                     backHook: BCDSettingsSectionBack.shared.hook)) },
-                            ])
+                            ],
+                            // Recommended settings: the rules of the list in use, read-only (BCDRecommendedCatalogLive.swift).
+                            recommended: BCDRecommendedLive())
     }
 }
 
@@ -49,10 +52,12 @@ private enum BCDLiveKey {
     static let backgroundRun = "background-run"                // BackgroundRun.swift: minutes; absent = 0 = off
     static let backgroundDownload = "background-download"      // minutes; absent = off
     static let backgroundSound = "background-sound"            // "1" = the game stays audible; absent = muted
+    static let backgroundCPU = BCDBackgroundCPU.key            // percent of one core while kept running; absent = 50 (BackgroundRun.cpuPercent)
     static let desktopSize = "desktop-size"
     static let frameCap = "env.MADEIRA_FPS_CAP"
     static let promote = "env.MADEIRA_PROMOTE"
     static let metalFX = "metalfx-upscale"
+    static let presentFX = "env.MADEIRA_PRESENT_FX"
     static let direct3D9 = "d3d9"
     static let orientation = BCDOrientationLive.key              // "orientation-lock": a BCDOrientationChoice word
     static let xinput = "MADEIRA_XINPUT"                      // MadeiraConfig.flag name, written as env.MADEIRA_XINPUT
@@ -72,6 +77,7 @@ private enum BCDLiveKey {
     @Published private(set) var backgroundGame = ""
     @Published private(set) var backgroundDownload = ""
     @Published private(set) var backgroundSound = false
+    @Published private(set) var backgroundCPU = ""
     @Published private(set) var restartNeeded = false
     @Published private(set) var extensionTestRunning = false
     @Published private(set) var extensionTestLine: String?
@@ -134,6 +140,7 @@ private enum BCDLiveKey {
         backgroundGame = Self.minutes(MadeiraConfig.get(BCDLiveKey.backgroundRun))
         backgroundDownload = Self.minutes(MadeiraConfig.get(BCDLiveKey.backgroundDownload))
         backgroundSound = MadeiraConfig.get(BCDLiveKey.backgroundSound) == "1"
+        backgroundCPU = BCDBackgroundCPU.rowValue(MadeiraConfig.get(BCDLiveKey.backgroundCPU))
     }
 
     /// bcd.cfg's minutes as the rows show them: "" for none, 0 or something that is not a number (BackgroundRun reads those as off).
@@ -176,6 +183,13 @@ private enum BCDLiveKey {
         read()
     }
 
+    /// madeira-bcd: bcd.cfg's sched-hints, read when a game starts, so it never asks for a restart.
+    @Published private(set) var schedHints = BCDSchedHints.mode(MadeiraConfig.get(BCDSchedHints.key)).rawValue
+    func setSchedHints(_ value: String) {
+        MadeiraConfig.set(BCDSchedHints.key, value.isEmpty ? nil : value)
+        schedHints = BCDSchedHints.mode(value).rawValue
+        LogStore.shared.log("[runtime-settings] sched-hints=\(value.isEmpty ? "off" : value)")
+    }
     func setEco(_ on: Bool) {
         MadeiraConfig.set(BCDLiveKey.eco, on ? "1" : nil)
         LogStore.shared.log("[runtime-settings] eco=\(on ? 1 : 0)")
@@ -196,6 +210,15 @@ private enum BCDLiveKey {
         read()
     }
 
+    /// The standard is no line at all, which is what the engine did before this row (BackgroundRun.cpuPercent: 50); BackgroundRun reads the key
+    /// each time BCD is left, so no restart.
+    func setBackgroundCPU(_ percent: String) {
+        let stored = BCDBackgroundCPU.stored(percent)
+        MadeiraConfig.set(BCDLiveKey.backgroundCPU, stored)
+        LogStore.shared.log("[runtime-settings] background-cpu=\(stored.map { "\($0)%" } ?? "standard")")
+        read()
+    }
+
     func setBackgroundSound(_ on: Bool) {
         MadeiraConfig.set(BCDLiveKey.backgroundSound, on ? "1" : nil)
         LogStore.shared.log("[runtime-settings] background-sound=\(on ? 1 : 0)")
@@ -207,9 +230,12 @@ private enum BCDLiveKey {
         guard !extensionTestRunning else { return }
         // madeira-bcd (round 630; Discord agent D S10: 15 of 15 "no extension" logs since 10-31 are LiveContainer installs): inside
         // LiveContainer the helper extension is not registered with iOS, so the test can only fail; say why instead.
-        if getenv("LC_HOME_PATH") != nil {
-            extensionTestLine = "Not available inside LiveContainer: the helper extension is there only when BCD is installed as its own app."
-            LogStore.shared.log("[memhost] test skipped: LiveContainer (lc=1), the helper extension is not registered there")
+        // Follow-up of the night round 2026-11-11: with LiveContainer's Helper Process Support ready (JITBuiltInHost.swift) the test runs
+        // there too; the test is the player's own tap, so it needs no key.
+        if getenv("LC_HOME_PATH") != nil, LiveContainerHelper.state != .ready {
+            extensionTestLine = "Inside LiveContainer the helper extension starts only through LiveContainer's Helper Process Support. "
+                + "Settings › JIT says what is missing."
+            LogStore.shared.log("[memhost] test skipped: LiveContainer (lc=1), helper process support \(LiveContainerHelper.state.rawValue)")
             return
         }
         extensionTestRunning = true
@@ -235,6 +261,7 @@ private enum BCDLiveKey {
     @Published private(set) var frameCap: Int?
     @Published private(set) var holdMaximumRate = false
     @Published private(set) var metalFX = ""
+    @Published private(set) var presentFX = false
     @Published private(set) var direct3D9 = ""
     @Published private(set) var orientation = ""
     @Published private(set) var hudEveryGame = BCDHUDState.everyGame == .off ? "" : BCDHUDState.everyGame.rawValue
@@ -256,6 +283,7 @@ private enum BCDLiveKey {
             return BCDResolution(width: choice.w, height: choice.h, shape: shape)
         }
         read()
+        _ = losslessWatch
     }
 
     private func read() {
@@ -267,6 +295,7 @@ private enum BCDLiveKey {
         frameCap = Int(values[BCDLiveKey.frameCap] ?? "").flatMap { (10...120).contains($0) ? $0 : nil }
         holdMaximumRate = ProMotionIntent.holdMaximum
         metalFX = values[BCDLiveKey.metalFX] ?? ""
+        presentFX = values[BCDLiveKey.presentFX] == "1"
         direct3D9 = values[BCDLiveKey.direct3D9] ?? ""
         orientation = BCDOrientationChoice(setting: values[BCDLiveKey.orientation]).setting ?? ""
     }
@@ -280,6 +309,31 @@ private enum BCDLiveKey {
     func setResolution(_ value: String) { write(BCDLiveKey.desktopSize, value) }
     func setFrameCap(_ fps: Int?) { write(BCDLiveKey.frameCap, fps.map(String.init)) }
     func setMetalFX(_ value: String) { write(BCDLiveKey.metalFX, value) }
+    func setPresentFX(_ on: Bool) { write(BCDLiveKey.presentFX, on ? "1" : nil) }
+
+    // madeira-bcd: Lossless Scaling's setup (BCDLosslessLive.swift); the page follows its changes.
+    var lossless: BCDLossless.Setup { BCDLosslessLive.shared.setup }
+    func losslessCheck() { Task { await BCDLosslessLive.shared.verify() } }
+    func losslessDownload() { Task { await BCDLosslessLive.shared.download() } }
+    func losslessRemove() { BCDLosslessLive.shared.remove() }
+    private lazy var losslessWatch = BCDLosslessLive.shared.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+
+    // madeira-bcd: the device test of Apple frame interpolation (BCDVTInterpLive.swift). No game may run meanwhile.
+    @Published private(set) var vtProbe = BCDVTInterp.Probe()
+    var vtProbeBlocked: String? {
+        guard #available(iOS 26.0, *) else { return BCDVTInterp.Probe.needsIOS26 }
+        return wine_process_is_running() != 0 || LibraryModel.shared.current != nil ? BCDVTInterp.Probe.whileGameRuns : nil
+    }
+    func vtProbeRun() {
+        guard !vtProbe.running, vtProbeBlocked == nil else { return }
+        vtProbe = BCDVTInterp.Probe(running: true, text: "")
+        LogStore.shared.log(BCDVTInterp.Probe.logPrefix + "started from Settings")
+        BCDVTInterpLive.probe { [weak self] text in
+            let lines = text.split(separator: "\n").map(String.init)
+            for line in lines { LogStore.shared.log(BCDVTInterp.Probe.logPrefix + line) }
+            self?.vtProbe = BCDVTInterp.Probe(running: false, text: lines.isEmpty ? "The test wrote nothing." : lines.joined(separator: "\n"))
+        }
+    }
     func setDirect3D9(_ value: String) { write(BCDLiveKey.direct3D9, value) }
     /// Only a word BCDOrientationChoice knows is written, and "off" is the key removed (it is what no key means).
     func setOrientation(_ value: String) { write(BCDLiveKey.orientation, BCDOrientationChoice(setting: value).setting) }
@@ -508,56 +562,113 @@ struct BCDTouchEditorHost: View {
 // MARK: - Storage
 
 @MainActor final class BCDStorageLive: BCDStorageBackend {
-    // External SSD (thebcd69/bcd-games#12 by Pardoxum; ExternalGameStorage in StorageModel.swift). Nothing here touches
-    // the disk until the player taps one of its buttons; the folder work runs off the main thread.
+    // External drives (ExternalDrives.swift, from Madeira #464). Nothing here touches the disk on the main thread until the player
+    // taps one of its rows; the rows wait for a running game and a move, and removing a drive also for downloads, cloud syncs and
+    // Workshop jobs (ExternalDrives.remove).
     let supportsExternalGames = true
-    @Published private(set) var externalGamesMessage: String? = ExternalGameStorage.shared.message
-    @Published private(set) var externalGamesFree: Int64?
+    @Published private(set) var externalGamesMessage: String?
     @Published private var externalGamesBusy = false
     private var pickerOpenedAt: Date?
     private var pickerAnswered = false
 
-    var externalGamesSavedFolder: String? { ExternalGameStorage.shared.savedFolderName }
+    var externalDrives: [BCDExternalDrive] {
+        let drives = ExternalDrives.shared
+        return drives.folders.map { folder in
+            let connected = drives.mounted[folder.id] != nil   // opened this run; no disk read on the main thread
+            return BCDExternalDrive(id: folder.id.uuidString, letter: folder.letter.uppercased(), name: folder.name, connected: connected,
+                                    free: connected ? externalSpace[folder.id]?.free ?? nil : nil,
+                                    total: connected ? externalSpace[folder.id]?.total ?? nil : nil)
+        }
+    }
+    /// The drives' free and total room, measured off the main thread by refresh().
+    @Published private var externalSpace: [UUID: (free: Int64?, total: Int64?)] = [:]
+
+    var steamInstallDrive: String { ExternalDrives.shared.steamInstallFolder?.id.uuidString ?? "" }
     var prefixToolsView: AnyView? { AnyView(BCDPrefixToolsGroup(backend: BCDPrefixToolsLive.shared)) }   // round 604: BCDGameSetup/BCDPrefixToolsLive.swift
 
-    var canConnectExternalGames: Bool {
-        !externalGamesBusy && wine_process_is_running() == 0 && LibraryModel.shared.current == nil && !savesBusy && !addingGames && !model.busy
+    var canChangeExternalDrives: Bool {
+        // A download, a cloud sync or a Workshop job only keeps a drive from being removed (ExternalDrives.remove says so).
+        !externalGamesBusy && wine_process_is_running() == 0 && LibraryModel.shared.current == nil && GameMover.shared.moving == nil
+            && !savesBusy && !addingGames && !model.busy
     }
 
-    func connectExternalGames(_ url: URL) {
+    func addExternalDrive(_ url: URL) {
         guard beginExternalWork() else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let result = Swift.Result { try ExternalGameStorage.shared.connect(url) }
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                externalGamesBusy = false
-                switch result {
-                case .success: externalGamesMessage = ExternalGameStorage.shared.message
-                case .failure(let error):
-                    externalGamesMessage = error.localizedDescription
-                    LogStore.shared.log("[ext-storage] folder refused: \((error as NSError).domain) \((error as NSError).code)")
-                }
-                refresh()
+        let result = Swift.Result { try ExternalDrives.shared.add(url) }
+        externalGamesBusy = false
+        switch result {
+        case .success(let added):
+            externalGamesMessage = added.reopened ? "\(added.folder.name) is connected." : nil
+            SteamGamesModel.shared.refresh()
+            // Madeira offers the games already on a drive it adds; BCD adds them at once (Find games).
+            if !added.reopened { findGames(onDrive: added.folder.id.uuidString) }
+        case .failure(let error):
+            externalGamesMessage = error.localizedDescription
+            LogStore.shared.log("[external] folder refused: \((error as NSError).domain) \((error as NSError).code)")
+        }
+        refresh()
+    }
+
+    func reconnectExternalDrive(_ id: String, chooseAgain: @escaping () -> Void) {
+        guard let folder = folder(id), beginExternalWork() else { return }
+        ExternalDrives.shared.mountAll()
+        externalGamesBusy = false
+        if ExternalDrives.shared.mounted[folder.id] != nil {
+            externalGamesMessage = "\(folder.name) is connected."
+            SteamGamesModel.shared.refresh()
+        } else {
+            // iOS no longer opens the saved folder: the picker, to choose it again (ExternalDrives.add opens the same registration).
+            externalGamesMessage = "Choose \(folder.name) again in Files: the same folder, or the whole drive if you added the whole drive."
+            chooseAgain()
+        }
+        refresh()
+    }
+
+    func findGames(onDrive id: String) {
+        guard let folder = folder(id), beginExternalWork() else { return }
+        Task { [weak self] in
+            let added = await ExternalDrives.shared.addGames(on: folder)
+            self?.externalGamesBusy = false
+            self?.externalGamesMessage = added == 0 ? "No new games were found on \(folder.name). Steam games there are in your library already."
+                : "\(added) \(added == 1 ? "game" : "games") from \(folder.name) added to your library."
+        }
+    }
+
+    /// madeira-bcd (Porthole port, item 6): how fast the drive is as BCD uses it. About 70 MB are written and read in a folder of
+    /// their own, off the main thread; the result is the drives' message and a line in the log.
+    func testSpeed(ofDrive id: String) {
+        guard let folder = folder(id), let root = ExternalDrives.shared.mounted[folder.id], beginExternalWork() else { return }
+        externalGamesMessage = "Testing \(folder.name)…"
+        Task { [weak self] in
+            let result = await Task.detached(priority: .utility) { Result { try BCDDriveSpeedTest.run(in: root) } }.value
+            self?.externalGamesBusy = false
+            switch result {
+            case .success(let speed):
+                LogStore.shared.log("[drive] speed test of \(folder.name): \(speed.summary)")
+                self?.externalGamesMessage = "\(folder.name): \(speed.summary)."
+                    + (BCDDriveWriteMode.mode(forWriteMBps: speed.writeMBps) == .gentle ? " This is a slow drive: a download to it takes long." : "")
+            case .failure(let error):
+                LogStore.shared.log("[drive] speed test of \(folder.name) failed: \(error.localizedDescription)")
+                self?.externalGamesMessage = "The speed test of \(folder.name) did not finish: \(error.localizedDescription)"
             }
         }
     }
 
-    func reconnectExternalGames(chooseAgain: @escaping () -> Void) {
-        guard beginExternalWork() else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let outcome = ExternalGameStorage.shared.reconnect()
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                externalGamesBusy = false
-                externalGamesMessage = ExternalGameStorage.shared.message
-                refresh()
-                // The saved bookmark did not open (or none is saved): the picker, with the message above in the row.
-                switch outcome {
-                case .chooseAgain, .noSavedFolder: chooseAgain()
-                case .connected, .refused: break
-                }
-            }
-        }
+    func removeExternalDrive(_ id: String) {
+        guard let folder = folder(id), canChangeExternalDrives else { return }
+        ExternalDrives.shared.remove(folder.id)
+        externalGamesMessage = ExternalDrives.shared.folders.contains { $0.id == folder.id }
+            ? "\(folder.name) was kept: a download, a cloud sync or a Workshop item is using storage. Try again when it has finished." : nil
+        refresh()
+    }
+
+    func setSteamInstallDrive(_ id: String) {
+        ExternalDrives.shared.setSteamInstalls(id.isEmpty ? nil : UUID(uuidString: id))
+        objectWillChange.send()
+    }
+
+    private func folder(_ id: String) -> ExternalFolder? {
+        ExternalDrives.shared.folders.first { $0.id.uuidString == id }
     }
 
     func noteExternalPicker(_ what: String) {
@@ -583,8 +694,8 @@ struct BCDTouchEditorHost: View {
     }
 
     private func beginExternalWork() -> Bool {
-        guard canConnectExternalGames else {
-            externalGamesMessage = "Quit the game and wait for storage tasks to finish before connecting a folder."
+        guard canChangeExternalDrives else {
+            externalGamesMessage = "Quit the game and wait for a move to finish before changing drives."
             return false
         }
         externalGamesBusy = true
@@ -603,6 +714,8 @@ struct BCDTouchEditorHost: View {
 
     init() {
         model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        ExternalDrives.shared.objectWillChange.receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
     }
 
     var items: [BCDStorageItem] {
@@ -617,10 +730,12 @@ struct BCDTouchEditorHost: View {
 
     func refresh() {
         model.refresh()
-        if ExternalGameStorage.shared.isConnected {
+        let open = ExternalDrives.shared.folders.compactMap { folder in ExternalDrives.shared.mounted[folder.id].map { (folder.id, $0) } }
+        if !open.isEmpty {
             DispatchQueue.global(qos: .utility).async {
-                let free = ExternalGameStorage.shared.freeBytes
-                DispatchQueue.main.async { [weak self] in self?.externalGamesFree = free }
+                var space: [UUID: (free: Int64?, total: Int64?)] = [:]
+                for (id, root) in open { space[id] = (root.freeSpace, root.volumeTotal) }
+                DispatchQueue.main.async { [weak self] in self?.externalSpace = space }
             }
         }
         let keys: Set<URLResourceKey> = [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]
@@ -823,6 +938,116 @@ struct BCDTouchEditorHost: View {
 
 // MARK: - Logs
 
+/// Kept for the app run so closing Settings can leave the stream open during a game.
+@MainActor final class BCDLiveLogAccess: ObservableObject {
+    static let shared = BCDLiveLogAccess()
+    static let defaultsKey = "bcd.logs.liveAccess"
+    private static let portKey = "bcd.logs.livePort"
+    private static let historyKey = "bcd.logs.liveHistoryMB"
+    @Published private(set) var state = BCDLiveLogState.off
+    @Published private(set) var preferences: BCDLiveLogPreferences
+    private let defaults: UserDefaults
+    private var monitor: NWPathMonitor?
+    private var server: BCDLiveLogServer?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        var preferences = BCDLiveLogPreferences()
+        if let savedPort = UInt16(exactly: defaults.integer(forKey: Self.portKey)), savedPort != 0 {
+            preferences.port = savedPort
+        }
+        let savedHistory = defaults.integer(forKey: Self.historyKey)
+        if BCDLiveLogPreferences.historyRange.contains(savedHistory) {
+            preferences.historyMB = savedHistory
+        }
+        self.preferences = preferences
+    }
+
+    func restore() {
+        guard case .off = state, defaults.bool(forKey: Self.defaultsKey) else { return }
+        start()
+    }
+
+    func setEnabled(_ on: Bool) {
+        defaults.set(on, forKey: Self.defaultsKey)
+        if on { start() } else { stop(.off) }
+    }
+
+    func setPort(_ port: UInt16) {
+        guard port != 0, port != preferences.port else { return }
+        defaults.set(Int(port), forKey: Self.portKey)
+        preferences.port = port
+        guard state.isOn else { return }
+        if case .sharing(let url) = state, url.port == Int(port) { return }
+        stop(.starting)
+        start()
+    }
+
+    func setHistoryMB(_ count: Int) {
+        guard BCDLiveLogPreferences.historyRange.contains(count), count != preferences.historyMB else { return }
+        defaults.set(count, forKey: Self.historyKey)
+        preferences.historyMB = count
+        server?.setReplayBytes(preferences.historyBytes)
+    }
+
+    private func start() {
+        guard monitor == nil else { return }
+        let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
+        self.monitor = monitor
+        state = .starting
+        monitor.pathUpdateHandler = { [weak self, weak monitor] path in
+            MainActor.assumeIsolated {
+                guard let self, let monitor, self.monitor === monitor else { return }
+                self.update(path, monitor: monitor)
+            }
+        }
+        monitor.start(queue: .main)
+    }
+
+    private func update(_ path: NWPath, monitor: NWPathMonitor) {
+        guard let interface = path.availableInterfaces.first(where: { $0.type == .wifi }),
+              let network = BCDLiveLogServer.ipv4Network(on: interface) else {
+            if server == nil {
+                state = .waitingForWiFi
+            } else {
+                stop(.failed("The Wi-Fi connection was lost."))
+            }
+            return
+        }
+        if let server {
+            if server.network != network || server.interface != interface {
+                stop(.failed("The Wi-Fi network changed."))
+            }
+            return
+        }
+        state = .starting
+        do {
+            server = try BCDLiveLogServer(logURL: LogStore.shared.logFileURL, network: network, interface: interface,
+                                         port: NWEndpoint.Port(rawValue: preferences.port)!, replayBytes: preferences.historyBytes) {
+                [weak self, weak monitor] result in
+                guard let self, let monitor else { return }
+                DispatchQueue.main.async {
+                    guard self.monitor === monitor else { return }
+                    switch result {
+                    case .success(let url): self.state = .sharing(url)
+                    case .failure(let error): self.stop(.failed(error.localizedDescription))
+                    }
+                }
+            }
+        } catch {
+            stop(.failed(error.localizedDescription))
+        }
+    }
+
+    private func stop(_ state: BCDLiveLogState) {
+        monitor?.cancel()
+        monitor = nil
+        server?.stop()
+        server = nil
+        self.state = state
+    }
+}
+
 /// Auto-tune's switch for BCD's Settings (check-autotune.py registers the one line that names it).
 struct BCDLiveSwitch {
     let read: () -> Bool
@@ -835,6 +1060,7 @@ struct BCDLiveSwitch {
     /// An install without the increased memory limit: what fixes it, said before a log goes (MemoryRights.swift).
     var sendLogAdvice: String? { MemoryRights.lacking ? MemoryRights.sendLogAdvice : nil }
     private let input = InputSettings.shared
+    private let liveLogs = BCDLiveLogAccess.shared
     private let tune = BCDLiveSwitch(read: { AutoTune.preferred }, write: { AutoTune.preferred = $0 }, running: AutoTune.enabled)   // madeira-bcd: auto-tune's switch in BCD's Settings, on by default
     private var bag = Set<AnyCancellable>()
     private var files: [String: URL] = [:]
@@ -847,7 +1073,14 @@ struct BCDLiveSwitch {
 
     init() {
         input.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        liveLogs.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
     }
+
+    var liveLogState: BCDLiveLogState { liveLogs.state }
+    var liveLogPreferences: BCDLiveLogPreferences { liveLogs.preferences }
+    func setLiveLogAccess(_ on: Bool) { liveLogs.setEnabled(on) }
+    func setLiveLogPort(_ port: UInt16) { liveLogs.setPort(port) }
+    func setLiveLogHistoryMB(_ count: Int) { liveLogs.setHistoryMB(count) }
 
     func refresh() {
         LogUpload.forgetAutomatic()
@@ -951,13 +1184,35 @@ struct BCDLiveSwitch {
         LogStore.shared.log("[bcd-settings] the performance trace = \(on ? "on" : "off")")
         configTick += 1
     }
+
+    // madeira-bcd (Porthole port, item 10): Ask before trying a fix (AutoTuneAsk.swift).
+    var asksBeforeFix: Bool {
+        _ = configTick
+        return UserDefaults.standard.bool(forKey: AutoTuneAsk.key)
+    }
+    func setAsksBeforeFix(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: AutoTuneAsk.key)
+        LogStore.shared.log("[bcd-settings] ask before trying a fix = \(on ? "on" : "off")")
+        configTick += 1
+    }
+
+    // madeira-bcd (Porthole port, item 11): Make big logs smaller before sending (BCDLogThin.swift).
+    var thinsLogs: Bool {
+        _ = configTick
+        return UserDefaults.standard.bool(forKey: BCDLogThinner.switchKey)
+    }
+    func setThinsLogs(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: BCDLogThinner.switchKey)
+        LogStore.shared.log("[bcd-settings] make big logs smaller = \(on ? "on" : "off")")
+        configTick += 1
+    }
 }
 
 // MARK: - Feedback
 
 /// Settings › Feedback on the engine: FeedbackUpload.swift sends the message, LogUpload.swift the log
-/// that goes with it ("Attach my newest log"). The log is sent first and its code goes into the
-/// message; a log that was sent for this message is not sent again when the message is retried.
+/// that goes with it ("Attach my last game's log": on for a bug report unless turned off, BCDFeedbackAttach.swift). The log is sent
+/// first and its code goes into the message; a log that was sent for this message is not sent again when the message is retried.
 @MainActor final class BCDFeedbackLive: BCDFeedbackBackend {
     let draft = BCDFeedbackDraft()
     @Published private(set) var newestLog: BCDFeedbackLog?
@@ -981,9 +1236,9 @@ struct BCDLiveSwitch {
             newestLog = BCDFeedbackLog(name: url.lastPathComponent, date: LogUpload.modified(url), bytes: Int64(LogUpload.size(url)),
                                        hasGame: LogUpload.hasGame(url))
         } else {
+            // No log: nothing is attached (send() needs one), and the person's stored choice for bug reports is left as it is.
             newest = nil
             newestLog = nil
-            draft.attachLog = false
         }
         sent = FeedbackUpload.history.map {
             BCDSentFeedback(code: $0.code, kind: BCDFeedbackKind(rawValue: $0.kind) ?? .other, date: $0.date, line: $0.line)
@@ -1007,7 +1262,7 @@ struct BCDLiveSwitch {
                 attached = (file.path, file.date, file.bytes, code)
                 post(kind, text, log: code)
             case .failure(let error):
-                state = .failed("Your log was not sent: \(error.localizedDescription) Your message is still here. Turn off \u{201C}Attach my newest log\u{201D} to send it alone.")
+                state = .failed(BCDFeedbackAttach.logFailed(error.localizedDescription))
             }
         }
     }
@@ -1205,6 +1460,10 @@ struct BCDLiveSwitch {
         "MoltenVK-Apache-2.0.txt": "MoltenVK · Apache 2.0 license", "SPIRV-Cross-Apache-2.0.txt": "SPIRV-Cross · Apache 2.0 license",
         "SPIRV-Tools-Apache-2.0.txt": "SPIRV-Tools · Apache 2.0 license", "cereal-BSD-3-Clause.txt": "cereal · BSD 3-clause license",
         "LuaJIT-MIT.txt": "LuaJIT · MIT license",
+        // KosmicKrisp (build 660): Mesa's Vulkan on Metal 4 (build/mesa-ios/build-kosmickrisp-bcd.sh copies the second into the bundle with the library).
+        "MIT-Mesa-KosmicKrisp.txt": "Mesa KosmicKrisp · MIT license", "KosmicKrisp-Mesa-license.rst": "Mesa KosmicKrisp · the licenses of its parts",
+        // Round 668 (bcd-games #57): the kk-retry shim in front of KosmicKrisp, by RageMC.
+        "MIT-kk-retry.txt": "kk-retry (KosmicKrisp) · MIT license",
     ]
 }
 

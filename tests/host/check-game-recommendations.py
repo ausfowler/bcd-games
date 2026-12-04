@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Portions copyright 2026 Russell Barton: code taken from https://github.com/thebcd69/bcd-games (pull request #46 by rbarton124)
+# under GPL-3.0-or-later with the Madeira Converter Exception and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 """BCD's built-in recommended settings per game (owner's decision 2026-10-09).
 
 Source checks (every host): the lists in recommended/recommendations.json (the
@@ -98,6 +100,107 @@ for r in recs['rules']:
                             line_builds=[builds(line) for line in r['config']],
                             small_builds=[builds(line) for line in r.get('smallRAMConfig', [])],
                             match=r.get('match'))
+# ROUND707A-BEGIN (generated from the list before and after round 707: lead-scratch gen707test.py)
+# Round 707 (owner 2026-11-22): the rows the round changed, before any older pin reads them (rounds stack: the newest comes off first):
+# (version now, config now, smallRAMConfig now, match now; the version before, its config, smallRAMConfig and match, and how many
+# note lines the round added). Each is checked as it is now, then taken back to the version before the round.
+CHANGED707 = {
+    'rdr2-other': (8, ["# BCD's recommended settings for Red Dead Redemption 2 outside Steam.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'd3d12-caps-log = 2', 'd3d12-shader-pack = 1', {'line': 'replay-split = 1', 'maxBuild': 664}, 'ring-share = 1', 'pool-low = 1', 'pool-mid = 1', 'pool-page-fit = 1', 'pool-split = 1', 'vram-mb = 2304', 'swap-mb = 8192', 'swap-mode = 2', {'line': 'swap-min-mb = 1', 'maxBuild': 664}, {'line': 'swap-images = 1', 'maxBuild': 664}, 'pso-warm = 2', 'fence-chain = 6', 'avail-phys = 1', 'indirect-fast = 1', 'ind-probe = 0', 'fullscreen-window = 1', 'env.WINE_D3D_CONFIG = renderer=no3d', 'env.FEX_VECTORTSOENABLED = 0', 'env.MADEIRA_BAND_CENSUS = 1', 'env.MADEIRA_RDR2_VA_HOLD = 1', 'env.MADEIRA_SWAP_RESERVE_MAX_MB = 9216', 'env.MADEIRA_THREAD_STACK_SPILL = 1', 'env.MADEIRA_SMALL_STACK_EXES = RDR2.exe', 'env.MADEIRA_D3D11_SRC = 1', 'env.MADEIRA_DXGI_SRC = 1', 'env.MADEIRA_DXGI_BUDGET_EVENTS = 1', 'env.DXMT_WSI_MONITOR_IDENTITY = 1', 'env.DXMT_WSI_MODE_TABLE = 1', 'env.DXMT_SMALL_RINGS = Launcher.exe;SocialClubHelper.exe', 'env.MADEIRA_EXECREQ_LEAVE = 1', 'env.MADEIRA_LOCK_ORPHAN = stamped', 'env.MADEIRA_PIN_GRAPHICS_DLLS = 1', 'env.MADEIRA_PRELOAD_DLLS = xinput1_4.dll', 'env.MADEIRA_POOL_HEAD_RESERVE_MB = 128', 'env.MADEIRA_POOL_LOW_IMAGES = 1', 'env.MADEIRA_POOL_RECYCLE_IMAGES = 1', 'env.MADEIRA_SC_PA_POOLS = 2', 'env.MADEIRA_SPAWN_BLOCK = RockstarErrorHandler;.be\\vc_redist', 'env.MADEIRA_TOUCH_MOUSE = 1', 'env.MADEIRA_WOW_MIN_FREE_GB = 2', 'env.MADEIRA_X64_GRAPHICS_ENTRY = 1', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', {'line': 'env.WINEDLLOVERRIDES = video64=', 'maxBuild': 615}, {'line': 'env.WINEDLLOVERRIDES = video64=;socialclub=n,b;version=n,b', 'minBuild': 616}, {'line': 'env.MADEIRA_DLL_LOCAL = socialclub.dll=version.dll', 'minBuild': 616}, 'env.MADEIRA_DEVICE_STATS = 1', 'env.MADEIRA_METAL_HUD_MAIN = 1', 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_OPTIN_DLLS = tbs', 'minBuild': 579}, {'line': 'env.MADEIRA_POOL_LAZY_WINDOWS = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_TLS_CLEAR_OWN_PROCESS = 1', 'minBuild': 580}, {'line': 'totalphys-cap = 8191', 'minBuild': 631}, {'line': 'env.MADEIRA_STEAM_IDENTITY = none', 'minBuild': 624}, {'line': 'env.BCD_EPIC_HOST_START = 1', 'minBuild': 598}, {'line': 'mempool-mb = 4096', 'minBuild': 634, 'maxBuild': 664}, {'line': 'env.MADEIRA_DONOR_BROWSERS = 0', 'minBuild': 634}, {'line': 'env.MADEIRA_BG_QOS_DELAY_S = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_PROBES = light', 'minBuild': 665}, {'line': 'env.MADEIRA_LEAN_DIAG = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_ECO_NATIVE = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_FEX_CALLRET_LEAN = 1', 'minBuild': 665}, {'line': 'mempool-mb = 16384', 'minBuild': 665}, {'line': 'env.MADEIRA_POOL_MARGIN_MB = 1024', 'minBuild': 665}, {'line': 'env.MADEIRA_POOL_MORE = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_POOL_FEX = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_POOL_MIN_KB = 64', 'minBuild': 665}, {'line': 'swap-min-mb = 8', 'minBuild': 665}, {'line': 'swap-images = 0', 'minBuild': 665}, {'line': 'heap-untracked = 1', 'minBuild': 665}, {'line': 'sampler-reduction = 3', 'minBuild': 665}, {'line': 'typed-view-unlocked = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_D3D12_ONEPASS = 1', 'minBuild': 665}, {'line': 'async-submit = 1', 'minBuild': 665}, {'line': 'fence-early = 2', 'minBuild': 665}, {'line': 'f6-rar = 1', 'minBuild': 665}, {'line': 'rp-carry = 1', 'minBuild': 665}, {'line': 'rp-discard = 1', 'minBuild': 665}, {'line': 'replay-split = 0', 'minBuild': 665}, {'line': 'low-graphics-tip = 1', 'minBuild': 622}], None, {'programs': [{'name': 'rdr2.exe', 'steam': False}, {'name': 'playrdr2.exe', 'steam': False}, {'name': 'rdr2launcher.exe', 'steam': False}, {'name': 'launcher.exe', 'steam': False, 'beside': 'rdr2.exe'}]},
+        7, ["# BCD's recommended settings for Red Dead Redemption 2 outside Steam.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'd3d12-caps-log = 2', 'd3d12-shader-pack = 1', {'line': 'replay-split = 1', 'maxBuild': 664}, 'ring-share = 1', 'pool-low = 1', 'pool-mid = 1', 'pool-page-fit = 1', 'pool-split = 1', 'vram-mb = 2304', 'swap-mb = 8192', 'swap-mode = 2', {'line': 'swap-min-mb = 1', 'maxBuild': 664}, {'line': 'swap-images = 1', 'maxBuild': 664}, 'pso-warm = 2', 'fence-chain = 6', 'avail-phys = 1', 'indirect-fast = 1', 'ind-probe = 0', 'fullscreen-window = 1', 'env.WINE_D3D_CONFIG = renderer=no3d', 'env.FEX_VECTORTSOENABLED = 0', 'env.MADEIRA_BAND_CENSUS = 1', 'env.MADEIRA_RDR2_VA_HOLD = 1', 'env.MADEIRA_SWAP_RESERVE_MAX_MB = 9216', 'env.MADEIRA_THREAD_STACK_SPILL = 1', 'env.MADEIRA_SMALL_STACK_EXES = RDR2.exe', 'env.MADEIRA_D3D11_SRC = 1', 'env.MADEIRA_DXGI_SRC = 1', 'env.MADEIRA_DXGI_BUDGET_EVENTS = 1', 'env.DXMT_WSI_MONITOR_IDENTITY = 1', 'env.DXMT_WSI_MODE_TABLE = 1', 'env.DXMT_SMALL_RINGS = Launcher.exe;SocialClubHelper.exe', 'env.MADEIRA_EXECREQ_LEAVE = 1', 'env.MADEIRA_LOCK_ORPHAN = stamped', 'env.MADEIRA_PIN_GRAPHICS_DLLS = 1', 'env.MADEIRA_PRELOAD_DLLS = xinput1_4.dll', 'env.MADEIRA_POOL_HEAD_RESERVE_MB = 128', 'env.MADEIRA_POOL_LOW_IMAGES = 1', 'env.MADEIRA_POOL_RECYCLE_IMAGES = 1', 'env.MADEIRA_SC_PA_POOLS = 2', 'env.MADEIRA_SPAWN_BLOCK = RockstarErrorHandler;.be\\vc_redist', 'env.MADEIRA_TOUCH_MOUSE = 1', 'env.MADEIRA_WOW_MIN_FREE_GB = 2', 'env.MADEIRA_X64_GRAPHICS_ENTRY = 1', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', {'line': 'env.WINEDLLOVERRIDES = video64=', 'maxBuild': 615}, {'line': 'env.WINEDLLOVERRIDES = video64=;socialclub=n,b;version=n,b', 'minBuild': 616}, {'line': 'env.MADEIRA_DLL_LOCAL = socialclub.dll=version.dll', 'minBuild': 616}, 'env.MADEIRA_DEVICE_STATS = 1', 'env.MADEIRA_METAL_HUD_MAIN = 1', 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_OPTIN_DLLS = tbs', 'minBuild': 579}, {'line': 'env.MADEIRA_POOL_LAZY_WINDOWS = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_TLS_CLEAR_OWN_PROCESS = 1', 'minBuild': 580}, {'line': 'totalphys-cap = 8191', 'minBuild': 631}, {'line': 'env.MADEIRA_STEAM_IDENTITY = none', 'minBuild': 624}, {'line': 'env.BCD_EPIC_HOST_START = 1', 'minBuild': 598}, {'line': 'mempool-mb = 4096', 'minBuild': 634, 'maxBuild': 664}, {'line': 'env.MADEIRA_DONOR_BROWSERS = 0', 'minBuild': 634}, {'line': 'env.MADEIRA_BG_QOS_DELAY_S = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_PROBES = light', 'minBuild': 665}, {'line': 'env.MADEIRA_LEAN_DIAG = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_ECO_NATIVE = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_FEX_CALLRET_LEAN = 1', 'minBuild': 665}, {'line': 'mempool-mb = 16384', 'minBuild': 665}, {'line': 'env.MADEIRA_POOL_MARGIN_MB = 1024', 'minBuild': 665}, {'line': 'env.MADEIRA_POOL_MORE = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_POOL_FEX = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_POOL_MIN_KB = 64', 'minBuild': 665}, {'line': 'swap-min-mb = 8', 'minBuild': 665}, {'line': 'swap-images = 0', 'minBuild': 665}, {'line': 'heap-untracked = 1', 'minBuild': 665}, {'line': 'sampler-reduction = 3', 'minBuild': 665}, {'line': 'typed-view-unlocked = 1', 'minBuild': 665}, {'line': 'env.MADEIRA_D3D12_ONEPASS = 1', 'minBuild': 665}, {'line': 'async-submit = 1', 'minBuild': 665}, {'line': 'fence-early = 2', 'minBuild': 665}, {'line': 'f6-rar = 1', 'minBuild': 665}, {'line': 'rp-carry = 1', 'minBuild': 665}, {'line': 'rp-discard = 1', 'minBuild': 665}, {'line': 'replay-split = 0', 'minBuild': 665}, {'line': 'low-graphics-tip = 1', 'minBuild': 622}], None, {'programs': [{'name': 'rdr2.exe', 'steam': False}, {'name': 'playrdr2.exe', 'steam': False}, {'name': 'rdr2launcher.exe', 'steam': False}]}, 2),
+    'metal-gear-solid-v': (3, ["# BCD's recommended settings for METAL GEAR SOLID V: THE PHANTOM PAIN.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'exe-window-mb = 176', 'minBuild': 575}, {'line': 'env.MADEIRA_WIN64_FRESH = 1', 'minBuild': 663}, {'line': 'env.MADEIRA_CODESIGN_ROOTS = 1', 'minBuild': 708}], None, {'steamAppIDs': [287700], 'steamFolders': ['mgs_tpp'], 'programs': [{'name': 'mgsvtpp.exe'}]},
+        2, ["# BCD's recommended settings for METAL GEAR SOLID V: THE PHANTOM PAIN.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'exe-window-mb = 176', 'minBuild': 575}, {'line': 'env.MADEIRA_WIN64_FRESH = 1', 'minBuild': 663}], None, {'steamAppIDs': [287700], 'steamFolders': ['mgs_tpp'], 'programs': [{'name': 'mgsvtpp.exe'}]}, 6),
+    'marvels-spider-man-miles-morales': (3, ["# BCD's recommended settings for Marvel's Spider-Man: Miles Morales.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, 'mip0-full = 1', 'quiet-log = 1', {'line': 'write-buffer-immediate = 1', 'minBuild': 593}, 'pso-warm = 2', {'line': 'low-graphics-tip = 1', 'minBuild': 622}], [{'line': 'swap-mb = 3072', 'minBuild': 708}, {'line': 'swap-mode = 2', 'minBuild': 708}, {'line': 'swap-min-mb = 1', 'minBuild': 708}], {'steamAppIDs': [1817190], 'steamFolders': ["marvel's spider-man miles morales"], 'programs': [{'name': 'milesmorales.exe'}]},
+        2, ["# BCD's recommended settings for Marvel's Spider-Man: Miles Morales.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, 'mip0-full = 1', 'quiet-log = 1', {'line': 'write-buffer-immediate = 1', 'minBuild': 593}, 'pso-warm = 2', {'line': 'low-graphics-tip = 1', 'minBuild': 622}], None, {'steamAppIDs': [1817190], 'steamFolders': ["marvel's spider-man miles morales"], 'programs': [{'name': 'milesmorales.exe'}]}, 5),
+    'clair-obscur-expedition-33': (4, ["# BCD's recommended settings for Clair Obscur: Expedition 33.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, {'line': 'd3d12-heap-va-align = 1', 'minBuild': 626}, {'line': 'env.MADEIRA_OPTIN_DLLS = mfplay,dbgcore', 'minBuild': 652}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_FILE_TRACE_LIMIT = 100000', 'minBuild': 630}, {'line': 'low-graphics-tip = 1', 'minBuild': 622}], [{'line': 'swap-mb = 3072', 'minBuild': 708}, {'line': 'swap-mode = 2', 'minBuild': 708}, {'line': 'swap-min-mb = 1', 'minBuild': 708}], {'steamAppIDs': [1903340], 'steamFolders': ['expedition 33'], 'programs': [{'name': 'expedition33_steam.exe'}, {'name': 'sandfall-win64-shipping.exe'}]},
+        3, ["# BCD's recommended settings for Clair Obscur: Expedition 33.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, {'line': 'd3d12-heap-va-align = 1', 'minBuild': 626}, {'line': 'env.MADEIRA_OPTIN_DLLS = mfplay,dbgcore', 'minBuild': 652}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_FILE_TRACE_LIMIT = 100000', 'minBuild': 630}, {'line': 'low-graphics-tip = 1', 'minBuild': 622}], None, {'steamAppIDs': [1903340], 'steamFolders': ['expedition 33'], 'programs': [{'name': 'expedition33_steam.exe'}, {'name': 'sandfall-win64-shipping.exe'}]}, 5),
+    'gta4-steam': (10, ["# BCD's recommended settings for Grand Theft Auto IV: The Complete Edition (Steam).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_GAME_SCM = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_FEX_AVX = 0', 'minBuild': 576}, {'line': 'env.MADEIRA_SC_PA_POOLS = 2', 'minBuild': 576}, {'line': 'env.MADEIRA_SPAWN_BLOCK = RockstarErrorHandler', 'minBuild': 576}, {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, {'line': 'pool-low = 1', 'minBuild': 576}, {'line': 'pool-page-fit = 1', 'minBuild': 576}, {'line': 'pool-split = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_POOL_HEAD_RESERVE_MB = 128', 'minBuild': 576}, {'line': 'env.MADEIRA_POOL_LOW_IMAGES = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_POOL_RECYCLE_IMAGES = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_WOW_MIN_FREE_GB = 2', 'minBuild': 576}, {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 626}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 800', 'minBuild': 626}, {'line': 'env.MADEIRA_SRV_POLLOUT_GUARD = 1', 'minBuild': 626}, {'line': 'env.MADEIRA_WOW_PLACEHOLDER_SLOTS = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_WOW_HOLD_FOR_GAME = 1', 'minBuild': 669}, {'line': 'env.MADEIRA_OPTIN_DLLS = tbs', 'minBuild': 579}, {'line': 'env.MADEIRA_POOL_LAZY_WINDOWS = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_SC_ALIGN1G = 1', 'minBuild': 631}, {'line': 'env.DXMT_D9_VB_RANGE = 1', 'minBuild': 710}], None, {'steamAppIDs': [12210], 'steamFolders': ['grand theft auto iv'], 'programs': [{'name': 'playgtaiv.exe', 'steam': True}, {'name': 'gtaiv.exe', 'steam': True}]},
+        9, ["# BCD's recommended settings for Grand Theft Auto IV: The Complete Edition (Steam).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_GAME_SCM = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_FEX_AVX = 0', 'minBuild': 576}, {'line': 'env.MADEIRA_SC_PA_POOLS = 2', 'minBuild': 576}, {'line': 'env.MADEIRA_SPAWN_BLOCK = RockstarErrorHandler', 'minBuild': 576}, {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, {'line': 'pool-low = 1', 'minBuild': 576}, {'line': 'pool-page-fit = 1', 'minBuild': 576}, {'line': 'pool-split = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_POOL_HEAD_RESERVE_MB = 128', 'minBuild': 576}, {'line': 'env.MADEIRA_POOL_LOW_IMAGES = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_POOL_RECYCLE_IMAGES = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_WOW_MIN_FREE_GB = 2', 'minBuild': 576}, {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 626}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 800', 'minBuild': 626}, {'line': 'env.MADEIRA_SRV_POLLOUT_GUARD = 1', 'minBuild': 626}, {'line': 'env.MADEIRA_WOW_PLACEHOLDER_SLOTS = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_WOW_HOLD_FOR_GAME = 1', 'minBuild': 669}, {'line': 'env.MADEIRA_OPTIN_DLLS = tbs', 'minBuild': 579}, {'line': 'env.MADEIRA_POOL_LAZY_WINDOWS = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_SC_ALIGN1G = 1', 'minBuild': 631}], None, {'steamAppIDs': [12210], 'steamFolders': ['grand theft auto iv'], 'programs': [{'name': 'playgtaiv.exe', 'steam': True}, {'name': 'gtaiv.exe', 'steam': True}]}, 4),
+    'unrailed-2-back-on-track': (3, ["# BCD's recommended settings for Unrailed! 2: Back on Track.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.DOTNET_GCRegionRange = 400000000', 'minBuild': 579}, {'line': 'gl-backend = zink', 'minBuild': 632}, {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 626}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 800', 'minBuild': 626}, {'line': 'env.DOTNET_EnableWriteXorExecute = 0', 'minBuild': 575}], None, {'steamAppIDs': [2211170], 'steamFolders': ['unrailed! 2 back on track']},
+        2, ["# BCD's recommended settings for Unrailed! 2: Back on Track.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.DOTNET_GCRegionRange = 400000000', 'minBuild': 579}, {'line': 'gl-backend = zink', 'minBuild': 632}, {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 626}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 800', 'minBuild': 626}], None, {'steamAppIDs': [2211170], 'steamFolders': ['unrailed! 2 back on track']}, 3),
+    'resident-evil-7': (2, ["# BCD's recommended settings for Resident Evil 7 biohazard.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_WG_64BIT = 1', 'minBuild': 580}, {'line': 'env.MADEIRA_OPTIN_DLLS = mfasfsrcsnk,wmvdecod,wmadmod', 'minBuild': 580}, {'line': 'env.MADEIRA_DXMT_FRESH = 1', 'minBuild': 717}], None, {'steamAppIDs': [418370], 'steamFolders': ['resident evil 7 biohazard'], 'programs': [{'name': 're7.exe'}]},
+        1, ["# BCD's recommended settings for Resident Evil 7 biohazard.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_WG_64BIT = 1', 'minBuild': 580}, {'line': 'env.MADEIRA_OPTIN_DLLS = mfasfsrcsnk,wmvdecod,wmadmod', 'minBuild': 580}], None, {'steamAppIDs': [418370], 'steamFolders': ['resident evil 7 biohazard'], 'programs': [{'name': 're7.exe'}]}, 4),
+    'dark-souls-iii': (5, ["# BCD's recommended settings for DARK SOULS III.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_D3D11_SRC = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_SRV_GETDESC_RESOLVE = 1', 'minBuild': 624}], [{'line': 'env.MADEIRA_MIP_CLAMP_AUTO = 1', 'minBuild': 625}, {'line': 'dxmt = d3d11.mipClampBC=1', 'minBuild': 625}], {'steamAppIDs': [374320], 'steamFolders': ['dark souls iii'], 'programs': [{'name': 'darksoulsiii.exe'}]},
+        4, ["# BCD's recommended settings for DARK SOULS III.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_D3D11_SRC = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_SRV_GETDESC_RESOLVE = 1', 'minBuild': 624}], [{'line': 'env.MADEIRA_MIP_CLAMP_AUTO = 1', 'minBuild': 625}, {'line': 'dxmt = d3d11.mipClampBC=1', 'minBuild': 625}], {'steamAppIDs': [374320], 'steamFolders': ['dark souls iii'], 'programs': [{'name': 'darksoulsiii.exe'}]}, 4),
+    'marvels-spider-man-remastered': (5, ["# BCD's recommended settings for Marvel's Spider-Man Remastered.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, 'mip0-full = 1', 'quiet-log = 1', {'line': 'write-buffer-immediate = 1', 'minBuild': 593}, 'pso-warm = 2', {'line': 'env.MADEIRA_CAGE_RELEASE = 1', 'minBuild': 650}, {'line': 'low-graphics-tip = 1', 'minBuild': 622}], [{'line': 'swap-mb = 3072', 'minBuild': 708}, {'line': 'swap-mode = 2', 'minBuild': 708}, {'line': 'swap-min-mb = 1', 'minBuild': 708}], {'steamAppIDs': [1817070], 'steamFolders': ["marvel's spider-man remastered"], 'programs': [{'name': 'spider-man.exe'}]},
+        4, ["# BCD's recommended settings for Marvel's Spider-Man Remastered.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, 'mip0-full = 1', 'quiet-log = 1', {'line': 'write-buffer-immediate = 1', 'minBuild': 593}, 'pso-warm = 2', {'line': 'env.MADEIRA_CAGE_RELEASE = 1', 'minBuild': 650}, {'line': 'low-graphics-tip = 1', 'minBuild': 622}], None, {'steamAppIDs': [1817070], 'steamFolders': ["marvel's spider-man remastered"], 'programs': [{'name': 'spider-man.exe'}]}, 5),
+    'marvels-spider-man-2': (9, ["# BCD's recommended settings for Marvel's Spider-Man 2.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_JUMBO_HALF = 1', 'env.MADEIRA_CAGE_RELEASE = 1', 'env.MADEIRA_ALIAS_RELEASE = 1', 'env.LC_ALL = en_US.UTF-8', 'env.MADEIRA_VA_PRESSURE_GAP_OK = 1', 'env.MADEIRA_SRV_FGETPATH = 1', 'env.MADEIRA_LEAN_DIAG = 1', 'env.MADEIRA_FREE_DELAY_MS = 0', {'line': 'env.MADEIRA_ECO_NATIVE = 1', 'minBuild': 619}, {'line': 'env.FEX_TSOENABLED = 0', 'minBuild': 619}, 'env.FEX_VECTORTSOENABLED = 0', {'line': 'env.FEX_MEMCPYSETTSOENABLED = 0', 'minBuild': 619}, 'env.WINEDEBUG = err+all,err-virtual,fixme-all', 'mip0-full = 1', 'quiet-log = 1', 'pso-lazy-libs = 1', 'fence-early = 2', 'fence-poll-backoff = 64', 'fence-chain = 6', 'rp-carry = 1', 'swap-mb = 2048', 'swap-mode = 2', 'swap-min-mb = 16', {'line': 'env.MADEIRA_KEYED_EVENT_PER_PROCESS = 1', 'minBuild': 598}, {'line': 'low-graphics-tip = 1', 'minBuild': 622}], None, {'steamAppIDs': [2651280], 'steamFolders': ["marvel's spider-man 2"], 'programs': [{'name': 'spider-man2.exe'}]},
+        8, ["# BCD's recommended settings for Marvel's Spider-Man 2.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_JUMBO_HALF = 1', 'env.MADEIRA_CAGE_RELEASE = 1', 'env.MADEIRA_ALIAS_RELEASE = 1', 'env.LC_ALL = en_US.UTF-8', 'env.MADEIRA_VA_PRESSURE_GAP_OK = 1', 'env.MADEIRA_SRV_FGETPATH = 1', 'env.MADEIRA_LEAN_DIAG = 1', 'env.MADEIRA_FREE_DELAY_MS = 0', {'line': 'env.MADEIRA_ECO_NATIVE = 1', 'minBuild': 619}, {'line': 'env.FEX_TSOENABLED = 0', 'minBuild': 619}, 'env.FEX_VECTORTSOENABLED = 0', {'line': 'env.FEX_MEMCPYSETTSOENABLED = 0', 'minBuild': 619}, 'env.WINEDEBUG = err+all,err-virtual,fixme-all', 'mip0-full = 1', 'quiet-log = 1', 'pso-lazy-libs = 1', 'fence-early = 2', 'fence-poll-backoff = 64', 'fence-chain = 6', 'rp-carry = 1', 'swap-mb = 2048', 'swap-mode = 2', 'swap-min-mb = 16', {'line': 'low-graphics-tip = 1', 'minBuild': 622}], None, {'steamAppIDs': [2651280], 'steamFolders': ["marvel's spider-man 2"], 'programs': [{'name': 'spider-man2.exe'}]}, 3),
+    'batman-arkham-city-goty': (6, ["# BCD's recommended settings for Batman: Arkham City GOTY.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.FEX_X87REDUCEDPRECISION = 0', 'minBuild': 580}, {'line': 'env.MADEIRA_TLS_CLEAR_OWN_PROCESS = 1', 'minBuild': 580}, {'line': 'dxmt = d3d11.noMeshShaders=1', 'minBuild': 580, 'maxBuild': 625}, {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx,amd', 'minBuild': 626}], None, {'steamAppIDs': [200260], 'steamFolders': ['batman arkham city goty'], 'programs': [{'name': 'batmanac.exe'}, {'name': 'bmlauncher.exe', 'beside': 'BatmanAC.exe'}]},
+        5, ["# BCD's recommended settings for Batman: Arkham City GOTY.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.FEX_X87REDUCEDPRECISION = 0', 'minBuild': 580}, {'line': 'env.MADEIRA_TLS_CLEAR_OWN_PROCESS = 1', 'minBuild': 580}, {'line': 'dxmt = d3d11.noMeshShaders=1', 'minBuild': 580, 'maxBuild': 625}, {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx,amd', 'minBuild': 626}], None, {'steamAppIDs': [200260], 'steamFolders': ['batman arkham city goty'], 'programs': [{'name': 'batmanac.exe'}, {'name': 'bmlauncher.exe', 'beside': 'BatmanAC.exe'}]}, 3),
+    'trails-in-the-sky-1st-chapter': (3, ["# BCD's recommended settings for Trails in the Sky 1st Chapter.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_VDCFG_PATH = 1', 'minBuild': 580}], None, {'steamAppIDs': [3375780, 3902570], 'steamFolders': ['trails in the sky 1st chapter', 'sora no kiseki the 1st'], 'programs': [{'name': 'sora_1st.exe', 'steam': True}, {'name': 'sora_1st.exe', 'steam': False}]},
+        2, ["# BCD's recommended settings for Trails in the Sky 1st Chapter.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_VDCFG_PATH = 1', 'minBuild': 580}], None, {'steamAppIDs': [3375780], 'steamFolders': ['trails in the sky 1st chapter', 'sora no kiseki the 1st'], 'programs': [{'name': 'sora_1st.exe', 'steam': True}, {'name': 'sora_1st.exe', 'steam': False}]}, 2),
+    'final-fantasy-tactics-ivalice-chronicles': (6, ["# BCD's recommended settings for FINAL FANTASY TACTICS - The Ivalice Chronicles.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_USER_VA_GB = 32', 'minBuild': 591}, {'line': 'd3d12-list8 = 1', 'minBuild': 632}, {'line': 'd3d12-hold-view-lists = 1', 'minBuild': 632}, {'line': 'd3d12-bc-decode = 1', 'minBuild': 632}, {'line': 'attachless-split = 1', 'minBuild': 632}, {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 598}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 1500', 'minBuild': 598}, {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 598}, 'd3d12-tiled-resources = 1', 'd3d12-tile-based = 0', 'd3d12-msaa8 = 1', 'd3d12-typed-uav-load = 1', 'd3d12-caps-log = 2', {'line': 'oversize-reserve = 1', 'minBuild': 632}, {'line': 'fft-arena-patch = 1', 'minBuild': 632}, {'line': 'd3d12-pipeline-library = 1', 'minBuild': 576}], None, {'steamAppIDs': [1004640], 'steamFolders': ['final fantasy tactics - the ivalice chronicles'], 'programs': [{'name': 'fft_enhanced.exe'}]},
+        4, ["# BCD's recommended settings for FINAL FANTASY TACTICS - The Ivalice Chronicles.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_USER_VA_GB = 32', 'minBuild': 591}, {'line': 'd3d12-list8 = 1', 'minBuild': 632}, {'line': 'd3d12-hold-view-lists = 1', 'minBuild': 632}, {'line': 'd3d12-bc-decode = 1', 'minBuild': 632}, {'line': 'attachless-split = 1', 'minBuild': 632}, {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 598}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 1500', 'minBuild': 598}, {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 598}], None, {'steamAppIDs': [1004640], 'steamFolders': ['final fantasy tactics - the ivalice chronicles'], 'programs': [{'name': 'fft_enhanced.exe'}]}, 9),
+    'nfs-most-wanted': (3, ["# BCD's recommended settings for Need for Speed: Most Wanted (speed.exe).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_WOW_RWX_PLAIN = 1', 'minBuild': 598}], None, {'programs': [{'name': 'speed.exe'}]},
+        2, ["# BCD's recommended settings for Need for Speed: Most Wanted (speed.exe).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 598}], None, {'programs': [{'name': 'speed.exe'}]}, 3),
+    'mudrunner': (2, ["# BCD's recommended settings for MudRunner.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_D3D9_X64 = dxmt', 'minBuild': 598}, {'line': 'env.BCD_EPIC_HOST_START = 1', 'minBuild': 598}], None, {'steamAppIDs': [675010], 'steamFolders': ['mudrunner'], 'programs': [{'name': 'mudrunner.exe'}]},
+        1, ["# BCD's recommended settings for MudRunner.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_D3D9_X64 = dxmt', 'minBuild': 598}], None, {'steamAppIDs': [675010], 'steamFolders': ['mudrunner'], 'programs': [{'name': 'mudrunner.exe'}]}, 3),
+    'stardew-valley': (3, ["# BCD's recommended settings for Stardew Valley.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_ANON_CAS_FLUSH = 1', 'minBuild': 598}, {'line': 'gl-backend = zink', 'minBuild': 632}, {'line': 'env.WINEDLLOVERRIDES = galaxy64=', 'minBuild': 715}], None, {'steamAppIDs': [413150], 'steamFolders': ['stardew valley'], 'programs': [{'name': 'stardew valley.exe'}]},
+        2, ["# BCD's recommended settings for Stardew Valley.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_ANON_CAS_FLUSH = 1', 'minBuild': 598}, {'line': 'gl-backend = zink', 'minBuild': 632}], None, {'steamAppIDs': [413150], 'steamFolders': ['stardew valley'], 'programs': [{'name': 'stardew valley.exe'}]}, 3),
+    'counter-strike-source': (3, ["# BCD's recommended settings for Counter-Strike: Source.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_D3D9_X64 = dxmt', 'minBuild': 598}, {'line': 'env.MADEIRA_DIRCACHE = 1', 'minBuild': 632}, {'line': 'env.DXMT_D9_VB_RANGE = 1', 'minBuild': 710}], None, {'steamAppIDs': [240], 'steamFolders': ['counter-strike source'], 'programs': [{'name': 'cstrike_win64.exe'}]},
+        2, ["# BCD's recommended settings for Counter-Strike: Source.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_D3D9_X64 = dxmt', 'minBuild': 598}, {'line': 'env.MADEIRA_DIRCACHE = 1', 'minBuild': 632}], None, {'steamAppIDs': [240], 'steamFolders': ['counter-strike source'], 'programs': [{'name': 'cstrike_win64.exe'}]}, 4),
+    'no-more-room-in-hell': (4, ["# BCD's recommended settings for No More Room in Hell.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_D3D9_X64 = dxmt', 'minBuild': 598}, {'line': 'env.MADEIRA_DIRCACHE = 1', 'minBuild': 632}, {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 652}, {'line': 'env.DXMT_D9_VB_RANGE = 1', 'minBuild': 710}], None, {'steamAppIDs': [224260], 'steamFolders': ['nmrih'], 'programs': [{'name': 'nmrih.exe'}, {'name': 'nmrih_win64.exe'}]},
+        3, ["# BCD's recommended settings for No More Room in Hell.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_D3D9_X64 = dxmt', 'minBuild': 598}, {'line': 'env.MADEIRA_DIRCACHE = 1', 'minBuild': 632}, {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 652}], None, {'steamAppIDs': [224260], 'steamFolders': ['nmrih'], 'programs': [{'name': 'nmrih.exe'}, {'name': 'nmrih_win64.exe'}]}, 4),
+    'rise-of-the-tomb-raider': (3, ["# BCD's recommended settings for Rise of the Tomb Raider.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_WSI_MONITOR_IDENTITY = 1', 'env.DXMT_WSI_MODE_TABLE = 1', {'line': 'env.MADEIRA_D3D11_SRC = 1', 'minBuild': 652}, {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 630}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 2000', 'minBuild': 630}], None, {'steamAppIDs': [391220], 'steamFolders': ['rise of the tomb raider'], 'programs': [{'name': 'rottr.exe'}]},
+        2, ["# BCD's recommended settings for Rise of the Tomb Raider.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_WSI_MONITOR_IDENTITY = 1', 'env.DXMT_WSI_MODE_TABLE = 1', {'line': 'env.MADEIRA_D3D11_SRC = 1', 'minBuild': 652}], None, {'steamAppIDs': [391220], 'steamFolders': ['rise of the tomb raider'], 'programs': [{'name': 'rottr.exe'}]}, 2),
+    'dead-space-2023': (2, ["# BCD's recommended settings for Dead Space (2023).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'exe-window-mb = 448', 'minBuild': 575}, {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}], None, {'steamAppIDs': [1693980], 'steamFolders': ['dead space (2023)'], 'programs': [{'name': 'dead space.exe'}]},
+        1, ["# BCD's recommended settings for Dead Space (2023).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'exe-window-mb = 448', 'minBuild': 575}, {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}], None, {'steamAppIDs': [1693980], 'steamFolders': ['dead space (2023)']}, 2),
+    'requiem-avenging-angel': (4, ["# BCD's recommended settings for Requiem: Avenging Angel.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_FRAME_STATS = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_GPU_TRACE = 8,2,1', 'minBuild': 598, 'maxBuild': 629}, {'line': 'env.MADEIRA_GPU_TRACE = 20,2,1', 'minBuild': 630, 'maxBuild': 651}, {'line': 'env.DXMT_DUMP_D9_SHADER = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_GPU_TRACE = 14,2,1', 'minBuild': 652}, {'line': 'env.MADEIRA_WOW_RWX_PLAIN = 1', 'minBuild': 563}], None, {'steamAppIDs': [493310], 'programs': [{'name': '3dfx.exe'}]},
+        3, ["# BCD's recommended settings for Requiem: Avenging Angel.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_FRAME_STATS = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_GPU_TRACE = 8,2,1', 'minBuild': 598, 'maxBuild': 629}, {'line': 'env.MADEIRA_GPU_TRACE = 20,2,1', 'minBuild': 630, 'maxBuild': 651}, {'line': 'env.DXMT_DUMP_D9_SHADER = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_GPU_TRACE = 14,2,1', 'minBuild': 652}], None, {'steamAppIDs': [493310], 'programs': [{'name': '3dfx.exe'}]}, 4),
+    'fifa-22': (2, ["# BCD's recommended settings for FIFA 22.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_OPTIN_DLLS = rstrtmgr', 'minBuild': 595, 'maxBuild': 651}, {'line': 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'minBuild': 652}, {'line': 'env.MADEIRA_DOCK_GAME_SCM = 1', 'minBuild': 576}], None, {'steamAppIDs': [1506830]},
+        1, ["# BCD's recommended settings for FIFA 22.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_OPTIN_DLLS = rstrtmgr', 'minBuild': 595}], None, {'steamAppIDs': [1506830]}, 7),
+    'hitman-blood-money': (3, ["# BCD's recommended settings for Hitman: Blood Money.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_FILE_TRACE_LIMIT = 6000', 'minBuild': 598}, {'line': 'env.FEX_MULTIBLOCK = 0', 'minBuild': 630}, {'line': 'env.FEX_SMCCHECKS = full', 'minBuild': 715}], None, {'steamAppIDs': [6860], 'steamFolders': ['hitman blood money'], 'programs': [{'name': 'hitmanbloodmoney.exe'}]},
+        2, ["# BCD's recommended settings for Hitman: Blood Money.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 598}, {'line': 'env.MADEIRA_FILE_TRACE_LIMIT = 6000', 'minBuild': 598}, {'line': 'env.FEX_MULTIBLOCK = 0', 'minBuild': 630}], None, {'steamAppIDs': [6860], 'steamFolders': ['hitman blood money'], 'programs': [{'name': 'hitmanbloodmoney.exe'}]}, 5),
+    'stalker-xray-engine': (4, ["# BCD's recommended settings for the S.T.A.L.K.E.R. games (X-Ray engine).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 630}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 4000', 'minBuild': 630}, {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_HLSL_FAIL_DUMP = 1', 'minBuild': 668}, {'line': 'env.MADEIRA_HLSL_LOOP_FALLBACK = 40', 'minBuild': 708}, {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx', 'minBuild': 626}], None, {'steamAppIDs': [4500, 20510, 41700], 'steamFolders': ['stalker clear sky'], 'programs': [{'name': 'xrengine.exe'}]},
+        2, ["# BCD's recommended settings for the S.T.A.L.K.E.R. games (X-Ray engine).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 630}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 4000', 'minBuild': 630}, {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_HLSL_FAIL_DUMP = 1', 'minBuild': 668}], None, {'steamAppIDs': [4500, 20510, 41700], 'steamFolders': ['stalker clear sky'], 'programs': [{'name': 'xrengine.exe'}]}, 9),
+    'vampire-bloodlines': (2, ["# BCD's recommended settings for Vampire: The Masquerade - Bloodlines.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 626}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 800', 'minBuild': 626}, {'line': 'env.DXMT_D9_VB_RANGE = 1', 'minBuild': 710}], None, {'programs': [{'name': 'vampire.exe', 'beside': 'launcher.dll'}]},
+        1, ["# BCD's recommended settings for Vampire: The Masquerade - Bloodlines.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_GUEST_LOG = all', 'minBuild': 626}, {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 800', 'minBuild': 626}], None, {'programs': [{'name': 'vampire.exe', 'beside': 'launcher.dll'}]}, 4),
+    'tekken-7': (2, ["# BCD's recommended settings for TEKKEN 7.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_THREAD_FAULT_ISOLATE = GfeSDK.dll', 'minBuild': 630}, {'line': 'env.MADEIRA_WER = 1', 'minBuild': 708}], None, {'steamAppIDs': [389730], 'steamFolders': ['tekken 7'], 'programs': [{'name': 'tekken 7.exe'}, {'name': 'tekkengame-win64-shipping.exe'}]},
+        1, ["# BCD's recommended settings for TEKKEN 7.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_THREAD_FAULT_ISOLATE = GfeSDK.dll', 'minBuild': 630}], None, {'steamAppIDs': [389730], 'steamFolders': ['tekken 7'], 'programs': [{'name': 'tekken 7.exe'}, {'name': 'tekkengame-win64-shipping.exe'}]}, 3),
+    'cyberpunk-2077': (3, ["# BCD's recommended settings for Cyberpunk 2077.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_JUMBO_HALF = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_X64_NOCOPY_DATAIMP = 1', 'minBuild': 626}, {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, {'line': 'oversize-reserve = 1', 'minBuild': 652}, {'line': 'oversize-reserve-min-mb = 16384', 'minBuild': 652}, {'line': 'oversize-reserve-eager = 1', 'minBuild': 652}, {'line': 'oversize-reserve-mb = 4096', 'minBuild': 652}], None, {'steamAppIDs': [1091500], 'steamFolders': ['cyberpunk 2077'], 'programs': [{'name': 'cyberpunk2077.exe'}, {'name': 'redprelauncher.exe'}]},
+        2, ["# BCD's recommended settings for Cyberpunk 2077.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_JUMBO_HALF = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_X64_NOCOPY_DATAIMP = 1', 'minBuild': 626}], None, {'steamAppIDs': [1091500], 'steamFolders': ['cyberpunk 2077'], 'programs': [{'name': 'cyberpunk2077.exe'}]}, 6),
+    'burnout-paradise': (3, ["# BCD's recommended settings for Burnout Paradise: The Ultimate Box.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_FEX_CPUID_CLASSIC = 1', 'minBuild': 626}, {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx', 'minBuild': 626}, {'line': 'env.MADEIRA_PAD_EARLY_SLOT = 1', 'minBuild': 630}, {'line': 'env.DXMT_D9_VB_RANGE = 1', 'minBuild': 710}], None, {'steamAppIDs': [24740], 'programs': [{'name': 'burnoutparadise.exe'}]},
+        2, ["# BCD's recommended settings for Burnout Paradise: The Ultimate Box.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_FEX_CPUID_CLASSIC = 1', 'minBuild': 626}, {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx', 'minBuild': 626}, {'line': 'env.MADEIRA_PAD_EARLY_SLOT = 1', 'minBuild': 630}], None, {'steamAppIDs': [24740], 'programs': [{'name': 'burnoutparadise.exe'}]}, 4),
+    'saints-row-the-third': (2, ["# BCD's recommended settings for Saints Row: The Third.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx', 'minBuild': 626}], None, {'steamAppIDs': [55230], 'steamFolders': ['saints row the third'], 'programs': [{'name': 'saintsrowthethird_dx11.exe'}]},
+        1, ["# BCD's recommended settings for Saints Row: The Third.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx', 'minBuild': 626}], None, {'steamAppIDs': [55230], 'steamFolders': ['saints row the third']}, 2),
+    'sleeping-dogs-definitive-edition': (2, ["# BCD's recommended settings for Sleeping Dogs: Definitive Edition.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx', 'minBuild': 626}], None, {'steamAppIDs': [307690], 'steamFolders': ['sleepingdogsdefinitiveedition'], 'programs': [{'name': 'sdhdship.exe'}]},
+        1, ["# BCD's recommended settings for Sleeping Dogs: Definitive Edition.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx', 'minBuild': 626}], None, {'steamAppIDs': [307690], 'steamFolders': ['sleepingdogsdefinitiveedition']}, 2),
+    'call-of-duty-black-ops': (4, ["# BCD's recommended settings for Call of Duty: Black Ops.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx', 'minBuild': 626}, {'line': 'gpu-card = nvidia-7900gs', 'minBuild': 632}, {'line': 'env.DXMT_D9_VB_RANGE = 1', 'minBuild': 710}], None, {'steamAppIDs': [42700], 'steamFolders': ['call of duty black ops'], 'programs': [{'name': 'blackops.exe'}]},
+        2, ["# BCD's recommended settings for Call of Duty: Black Ops.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_INSTALL_SKIP = directx', 'minBuild': 626}, {'line': 'gpu-card = nvidia-7900gs', 'minBuild': 632}], None, {'steamAppIDs': [42700], 'steamFolders': ['call of duty black ops']}, 6),
+    'the-binding-of-isaac-rebirth': (5, ["# BCD's recommended settings for The Binding of Isaac: Rebirth.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'gl-backend = zink', 'minBuild': 632}, {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_WOW_JUMBO_INSIDE = 2', 'minBuild': 668}, {'line': 'env.MADEIRA_WOW_ALLOC_INSIDE = 1', 'minBuild': 708}], None, {'steamAppIDs': [250900], 'steamFolders': ['the binding of isaac rebirth'], 'programs': [{'name': 'isaac-ng.exe'}]},
+        3, ["# BCD's recommended settings for The Binding of Isaac: Rebirth.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'gl-backend = zink', 'minBuild': 632}, {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_WOW_JUMBO_INSIDE = 2', 'minBuild': 668}], None, {'steamAppIDs': [250900], 'steamFolders': ['the binding of isaac rebirth'], 'programs': [{'name': 'isaac-ng.exe'}]}, 9),
+    'borderlands-2': (2, ["# BCD's recommended settings for Borderlands 2.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.DXMT_D9_VB_RANGE = 1', 'minBuild': 710}], None, {'steamAppIDs': [49520], 'steamFolders': ['borderlands 2'], 'programs': [{'name': 'borderlands2.exe'}]},
+        1, ["# BCD's recommended settings for Borderlands 2.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0'], None, {'steamAppIDs': [49520], 'steamFolders': ['borderlands 2'], 'programs': [{'name': 'borderlands2.exe'}]}, 4),
+    'dark-souls-remastered': (2, ["# BCD's recommended settings for Dark Souls: Remastered.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_PAD_EARLY_SLOT = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_TOTAL_PHYS_MB = 8192', 'minBuild': 708}], None, {'steamAppIDs': [570940], 'steamFolders': ['dark souls remastered'], 'programs': [{'name': 'darksoulsremastered.exe'}]},
+        1, ["# BCD's recommended settings for Dark Souls: Remastered.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'minBuild': 576}, {'line': 'env.MADEIRA_PAD_EARLY_SLOT = 1', 'minBuild': 630}], None, {'steamAppIDs': [570940], 'steamFolders': ['dark souls remastered'], 'programs': [{'name': 'darksoulsremastered.exe'}]}, 5),
+    'call-of-duty-world-at-war': (2, ["# BCD's recommended settings for Call of Duty: World at War.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_FRAME_STATS = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_PAUSE_IN_BACKGROUND = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_FILE_TRACE_LIMIT = 6000', 'minBuild': 630}, {'line': 'env.DXMT_D9_VB_RANGE = 1', 'minBuild': 710}], None, {'steamAppIDs': [10090], 'steamFolders': ['call of duty world at war'], 'programs': [{'name': 'codwaw.exe'}]},
+        1, ["# BCD's recommended settings for Call of Duty: World at War.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_FRAME_STATS = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_PAUSE_IN_BACKGROUND = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_FILE_TRACE_LIMIT = 6000', 'minBuild': 630}], None, {'steamAppIDs': [10090], 'steamFolders': ['call of duty world at war'], 'programs': [{'name': 'codwaw.exe'}]}, 5),
+    'buckshot-roulette': (2, ["# BCD's recommended settings for Buckshot Roulette.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'gl-backend = zink', 'minBuild': 632}, {'line': 'env.MADEIRA_CHILD_ARGS = Buckshot Roulette.exe --rendering-driver opengl3', 'minBuild': 708}], None, {'steamFolders': ['buckshot roulette'], 'programs': [{'name': 'buckshot roulette.exe'}]},
+        1, ["# BCD's recommended settings for Buckshot Roulette.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'gl-backend = zink', 'minBuild': 632}], None, {'steamFolders': ['buckshot roulette'], 'programs': [{'name': 'buckshot roulette.exe'}]}, 4),
+    'the-elder-scrolls-iv-oblivion': (3, ["# BCD's recommended settings for The Elder Scrolls IV: Oblivion.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_SCRIPT_REGISTRY = 1', 'minBuild': 591}, {'line': 'env.MADEIRA_REG_TRACE = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_WIN_TEXT = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_FILE_TRACE_LIMIT = 6000', 'minBuild': 630}, {'line': 'env.MADEIRA_DINPUT_PAD = 1', 'minBuild': 708}], None, {'steamAppIDs': [22330], 'steamFolders': ['oblivion'], 'programs': [{'name': 'oblivion.exe'}, {'name': 'oblivionlauncher.exe'}]},
+        2, ["# BCD's recommended settings for The Elder Scrolls IV: Oblivion.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_DOCK_SCRIPT_REGISTRY = 1', 'minBuild': 591}, {'line': 'env.MADEIRA_REG_TRACE = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_WIN_TEXT = 1', 'minBuild': 624}, {'line': 'env.MADEIRA_FILE_TRACE = 1', 'minBuild': 630}, {'line': 'env.MADEIRA_FILE_TRACE_LIMIT = 6000', 'minBuild': 630}], None, {'steamAppIDs': [22330], 'steamFolders': ['oblivion'], 'programs': [{'name': 'oblivion.exe'}, {'name': 'oblivionlauncher.exe'}]}, 3),
+    'need-for-speed-most-wanted-2012': (3, ["# BCD's recommended settings for Need for Speed: Most Wanted (2012).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_OPTIN_DLLS = rstrtmgr', 'minBuild': 579, 'maxBuild': 651}, {'line': 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'minBuild': 652}, {'line': 'env.MADEIRA_DOCK_GAME_SCM = 1', 'minBuild': 576}], None, {'steamAppIDs': [1262560], 'steamFolders': ['need for speed(tm) most wanted'], 'programs': [{'name': 'nfs13.exe'}]},
+        2, ["# BCD's recommended settings for Need for Speed: Most Wanted (2012).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_OPTIN_DLLS = rstrtmgr', 'minBuild': 579, 'maxBuild': 651}, {'line': 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr', 'minBuild': 652}, {'line': 'env.MADEIRA_DOCK_GAME_SCM = 1', 'minBuild': 576}], None, {'steamAppIDs': [1262560], 'steamFolders': ['need for speed(tm) most wanted'], 'programs': [{'name': 'nfs13.exe'}]}, 3),
+    'kof-xiv-steam': (2, ["# BCD's recommended settings for THE KING OF FIGHTERS XIV (Steam).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'gl-backend = zink', 'minBuild': 652}, {'line': 'env.MESA_GL_VERSION_OVERRIDE = 4.3', 'minBuild': 652}, {'line': 'env.MESA_GLSL_VERSION_OVERRIDE = 430', 'minBuild': 652}], None, {'steamAppIDs': [571260], 'steamFolders': ['the king of fighters xiv'], 'programs': [{'name': 'kofxiv.exe'}]},
+        1, ["# BCD's recommended settings for THE KING OF FIGHTERS XIV (Steam).", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'gl-backend = zink', 'minBuild': 652}, {'line': 'env.MESA_GL_VERSION_OVERRIDE = 4.3', 'minBuild': 652}, {'line': 'env.MESA_GLSL_VERSION_OVERRIDE = 430', 'minBuild': 652}], None, {'steamAppIDs': [571260], 'steamFolders': ['the king of fighters xiv'], 'programs': [{'name': 'kofxiv.exe'}]}, 3),
+    'day-of-the-tentacle-remastered': (2, ["# BCD's recommended settings for Day of the Tentacle Remastered.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink', 'env.MADEIRA_GUEST_LOG = all', {'line': 'env.WINEDEBUG = err+all,err-virtual,fixme-d3dcompiler,warn+wgl', 'minBuild': 624}], None, {'steamAppIDs': [388210], 'steamFolders': ['day of the tentacle remastered'], 'programs': [{'name': 'dott.exe'}]},
+        1, ["# BCD's recommended settings for Day of the Tentacle Remastered.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink', 'env.MADEIRA_GUEST_LOG = all'], None, {'steamAppIDs': [388210], 'steamFolders': ['day of the tentacle remastered'], 'programs': [{'name': 'dott.exe'}]}, 3),
+    'kingdom-come-deliverance-ii': (2, ["# BCD's recommended settings for Kingdom Come: Deliverance II.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = rstrtmgr', {'line': 'd3d12-pipeline-library = 1', 'minBuild': 576}], None, {'steamAppIDs': [1771300], 'steamFolders': ['kingdomcomedeliverance2'], 'programs': [{'name': 'kingdomcome.exe', 'beside': 'WHGameArm.dll'}]},
+        1, ["# BCD's recommended settings for Kingdom Come: Deliverance II.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = rstrtmgr'], None, {'steamAppIDs': [1771300], 'steamFolders': ['kingdomcomedeliverance2'], 'programs': [{'name': 'kingdomcome.exe', 'beside': 'WHGameArm.dll'}]}, 3),
+    'final-fantasy-xiii': (2, ["# BCD's recommended settings for FINAL FANTASY XIII.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.DXMT_MAX_VRAM_MB = 2048', 'minBuild': 668}, {'line': 'env.MADEIRA_D3D9_LAST = 1', 'minBuild': 597}, {'line': 'env.WINE_D3D_CONFIG = renderer=no3d,VideoMemorySize=2000', 'minBuild': 626}, {'line': 'env.WINEDEBUG = err+all,err-virtual,+dxdiag', 'minBuild': 626}], None, {'steamAppIDs': [292120], 'steamFolders': ['final fantasy xiii'], 'programs': [{'name': 'ffxiiiimg.exe'}]},
+        1, ["# BCD's recommended settings for FINAL FANTASY XIII.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.DXMT_MAX_VRAM_MB = 2048', 'minBuild': 668}, {'line': 'env.MADEIRA_D3D9_LAST = 1', 'minBuild': 597}], None, {'steamAppIDs': [292120], 'steamFolders': ['final fantasy xiii'], 'programs': [{'name': 'ffxiiiimg.exe'}]}, 3),
+    'hitman-world-of-assassination': (2, ["# BCD's recommended settings for HITMAN World of Assassination.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'oversize-reserve = 1', 'minBuild': 632}, {'line': 'oversize-reserve-virtual = 1', 'minBuild': 663}, {'line': 'd3d12-pipeline-library = 1', 'minBuild': 643}], None, {'steamAppIDs': [1659040], 'steamFolders': ['hitman 3', 'hitman world of assassination'], 'programs': [{'name': 'hitman3.exe'}]},
+        1, ["# BCD's recommended settings for HITMAN World of Assassination.", "# Reset to Recommended, at the bottom of the game's settings, brings them back.", 'env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'oversize-reserve = 1', 'minBuild': 632}, {'line': 'oversize-reserve-virtual = 1', 'minBuild': 663}], None, {'steamAppIDs': [1659040], 'steamFolders': ['hitman 3', 'hitman world of assassination'], 'programs': [{'name': 'hitman3.exe'}]}, 5),
+}
+for _id, (_ver, _cfg, _small, _match, _over, _ocfg, _osmall, _omatch, _notes) in CHANGED707.items():
+    _r = next(r for r in recs['rules'] if r['id'] == _id)
+    assert (_r['version'], _r['config'], _r.get('smallRAMConfig'), _r['match']) == (_ver, _cfg, _small, _match), (_id, _r)
+    _r['version'], _r['config'], _r['match'], _r['notes'] = _over, _ocfg, _omatch, _r['notes'][:-_notes]
+    if _osmall is None: _r.pop('smallRAMConfig', None)
+    else: _r['smallRAMConfig'] = _osmall
+    presets[_id].update(version=_over, lines=[text(line) for line in _ocfg], small=[text(line) for line in _osmall or []],
+                        line_builds=[builds(line) for line in _ocfg], small_builds=[builds(line) for line in _osmall or []], match=_omatch)
+# ROUND707A-END
 # Build 622 (owner, 2026-10-28): the heavy games BCD runs get a 30 FPS limit at first sight (the player can change it) and,
 # as their last line from build 622 on, the one-time graphics tip before the first start (BCDGraphicsTip). Checked here;
 # the line pins below are the lists before the tip.
@@ -106,7 +209,8 @@ HEAVY = ('rdr2-steam', 'rdr2-other', 'gta5e-steam', 'gta5e-other', 'gta5l-steam'
          'marvels-spider-man-2', 'marvels-spider-man-miles-morales', 'crysis-remastered', 'crysis-2-remastered', 'crysis-3-remastered',
          'batman-arkham-knight', 'reanimal',   # round 625 (owner's items 12 and 14): the same recipe, no forced resolution
          'ghpc',   # round 626 (agent T S6): the same recipe, plus the swap tier on small devices
-         'clair-obscur-expedition-33')   # round 626 (agent C S2; HWMBZ2, Lumen and Nanite, ~10 FPS reported): the same recipe
+         'clair-obscur-expedition-33',   # round 626 (agent C S2; HWMBZ2, Lumen and Nanite, ~10 FPS reported): the same recipe
+         'the-last-of-us-part-1')   # v25 (owner 2026-11-14): the same tip and the 30 FPS start
 for r in recs['rules']:
     tips = [line for line in r['config'] + r.get('smallRAMConfig', []) if 'low-graphics-tip' in (line if isinstance(line, str) else line['line'])]
     if r['id'] in HEAVY:
@@ -116,6 +220,24 @@ for r in recs['rules']:
         presets[r['id']]['lines'].pop(); presets[r['id']]['line_builds'].pop()
     else:
         assert not tips, (r['id'], 'the graphics tip is the heavy games\' only')
+# Build 665 (owner 2026-11-15: "adamın satırlarını koyalım direkt"): both RDR2 rows end with netheritenee's settings from a BCD 0.1.659
+# fork, each from build 665, after build 634's lines and before the tip; the four lines they replace (replay-split, swap-min-mb,
+# swap-images, mempool-mb) keep their old values up to build 664. Checked here and taken off.
+R665 = ["env.MADEIRA_BG_QOS_DELAY_S = 1", "env.MADEIRA_PROBES = light", "env.MADEIRA_LEAN_DIAG = 1", "env.MADEIRA_ECO_NATIVE = 1",
+        "env.MADEIRA_FEX_CALLRET_LEAN = 1", "mempool-mb = 16384", "env.MADEIRA_POOL_MARGIN_MB = 1024", "env.MADEIRA_POOL_MORE = 1",
+        "env.MADEIRA_POOL_FEX = 1", "env.MADEIRA_POOL_MIN_KB = 64", "swap-min-mb = 8", "swap-images = 0", "heap-untracked = 1",
+        "sampler-reduction = 3", "typed-view-unlocked = 1", "env.MADEIRA_D3D12_ONEPASS = 1", "async-submit = 1", "fence-early = 2",
+        "f6-rar = 1", "rp-carry = 1", "rp-discard = 1", "replay-split = 0"]
+for _id in ('rdr2-steam', 'rdr2-other'):
+    _got = list(zip(presets[_id]['lines'][-len(R665):], presets[_id]['line_builds'][-len(R665):]))
+    assert _got == [(l, (665, 1000000000)) for l in R665], (_id, _got)
+    del presets[_id]['lines'][-len(R665):]
+    del presets[_id]['line_builds'][-len(R665):]
+    for _l in ('replay-split = 1', 'swap-min-mb = 1', 'swap-images = 1'):
+        assert presets[_id]['line_builds'][presets[_id]['lines'].index(_l)] == (0, 664), (_id, _l)
+    assert presets[_id]['line_builds'][presets[_id]['lines'].index('mempool-mb = 4096')] == (634, 664), _id
+    presets[_id]['line_builds'][presets[_id]['lines'].index('mempool-mb = 4096')] = (634, 1000000000)   # build 634's pin below as it was
+assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_BG_QOS_DELAY_S' in json.dumps(r['config'])) == ['rdr2-other', 'rdr2-steam']
 # Build 634 (the owner's RDR2 tests B1/B2, 2026-11-06: "Bu Red Dead Redemption 2 listesini de yeni haliyle sabitle"): both RDR2 rows end with
 # helper memory for the game (mempool-mb = 4096) and Social Club's browser kept out of it (env.MADEIRA_DONOR_BROWSERS = 0), after round
 # 631's lines and before the tip, from build 634 (no older build reads the list policy's new names). Checked here and taken off.
@@ -126,9 +248,10 @@ for _id, _want in R634.items():
     assert _got == [(l, (b, 1000000000)) for l, b in _want], (_id, _got)
     del presets[_id]['lines'][-len(_want):]
     del presets[_id]['line_builds'][-len(_want):]
-for _key in ('mempool-mb', 'MADEIRA_DONOR_BROWSERS'):
+# The Last of Us Part I v13 (build 646) carries mempool-mb = 4096 too: the owner's line of 2026-11-08 19:59, checked with its list below.
+for _key, _want in (('mempool-mb', ['enshrouded', 'rdr2-other', 'rdr2-steam', 'the-last-of-us-part-1']), ('MADEIRA_DONOR_BROWSERS', ['rdr2-other', 'rdr2-steam'])):   # round 668: Enshrouded's 2048 (bcd-games #57)
     _rows = sorted(r['id'] for r in recs['rules'] if _key in json.dumps(r['config']))
-    assert _rows == ['rdr2-other', 'rdr2-steam'], (_key, _rows)
+    assert _rows == _want, (_key, _rows)
 # Round 631 (Rockstar after the 2026-11-03 Launcher/Social Club update; agents R1, R3, round 630 R S1/S8 and the owner's decisions of
 # 2026-11-04): these rows end with the round's lines, after the launcher's tbs and before the tip. Checked here and taken off, so
 # the pins below are the lists before round 631.
@@ -148,7 +271,10 @@ for _id, _want in R631.items():
     del presets[_id]['line_builds'][-len(_want):]
 for _key in ('MADEIRA_POOL_LAZY_WINDOWS', 'MADEIRA_FEX_CALLRET_RESERVE_KB', 'MADEIRA_SC_ALIGN1G', 'totalphys-cap'):
     _rows = sorted(r['id'] for r in recs['rules'] if _key in json.dumps(r['config']))
-    assert _rows == sorted(i for i, w in R631.items() if any(_key in l for l, _ in w)), (_key, _rows)
+    # night round 2026-11-11: L.A. Noire (new) and Max Payne 3 (v3) carry the helper-memory window line too (agent R1 S9, S13)
+    # round 668 (T1 S2, G2 S9): Far Cry 3 (Steam) v4 carries the call-ret line too
+    _NIGHT = {'MADEIRA_POOL_LAZY_WINDOWS': ['la-noire-steam', 'max-payne-3'], 'MADEIRA_FEX_CALLRET_RESERVE_KB': ['far-cry-3']}.get(_key, [])
+    assert _rows == sorted([i for i, w in R631.items() if any(_key in l for l, _ in w)] + _NIGHT), (_key, _rows)
 assert 'ConfigOption(key: "low-graphics-tip"' in catalog and '"Windows, display & input"' in catalog.split('ConfigOption(key: "low-graphics-tip"')[1].split('\n')[0]
 assert 'static let key = "low-graphics-tip"' in apply_src and 'enum BCDGraphicsTip' in apply_src
 # The tip comes before the start: every start of BCD's interface goes through begin(), the front end shows it, OK starts the game.
@@ -156,16 +282,17 @@ _live = (app / 'BCDLiveStore.swift').read_text()
 _front = (app / 'BCDLiveFrontEnd.swift').read_text()
 _start = _live[_live.index('    private func start(_ game: BCDGame) {'):_live.index('    /// A start: a heavy game\'s one-time graphics tip first')]
 # round 632: itch.io's and EA's starts (itchPlayEntry, eaPlayEntry) go through begin() too, as GOG's and Epic's (check-bcd-live.py names each)
-assert _start.count('begin(entry, launch)') == 6 and 'launch(entry)' not in _start.replace('begin(entry, launch)', ''), _start
+# Porthole port, item 13: the experimental Amazon Games store's (amazonPlayEntry) too: seven
+assert _start.count('begin(entry, launch)') == 7 and 'launch(entry)' not in _start.replace('begin(entry, launch)', ''), _start
 assert 'if BCDGraphicsTip.due(entry) {' in _live and 'BCDGraphicsTip.markShown(entry)' in _live and 'launch?(entry)' in _live
 assert '.alert(BCDGraphicsTip.title, isPresented:' in _front and 'Button("OK") { live.graphicsTipAnswered() }' in _front
-assert 'Very Low' in apply_src and 'AMD FSR' in apply_src and 'Balanced or ' in apply_src and '30 FPS' in apply_src
+assert 'Very Low' in apply_src and 'AMD FSR' in apply_src and 'set it to Performance.' in apply_src and '30 FPS' in apply_src
 assert list(presets) == ['rdr2-steam', 'rdr2-other', 'gta5e-steam', 'gta5e-other', 'gta5l-steam', 'gta5l-other', 'ghost-of-tsushima', 'god-of-war',
                          'horizon-zero-dawn', 'horizon-forbidden-west', 'ratchet-clank-rift-apart', 'crysis-remastered',
                          'crysis-2-remastered', 'crysis-3-remastered', 'msfs-2024', 'counter-strike-2', 'warcraft-2-bne',
                          'breakneck', 'spelunky-2', 'albion-online', 'megabonk', 'no-im-not-a-human', 'over-the-hill', 'fort-solis', 'dragon-ball-sparking-zero', 'final-fantasy-vii-steam', 'messiah',   # round 630
                          'animal-well', 'hogwarts-legacy', 'metal-gear-solid-v', 'stellar-blade-demo', 'star-wars-galactic-racer', 'minecraft-dungeons-2', 'denshattack', 'final-fantasy-resonance-demo', 'no-rest-for-the-wicked', 'quaver', 'dying-light', 'beamng-drive', 'monster-hunter-stories-3-trial', 'pwaat', 'lego-party', '1000xresist', 'american-truck-simulator', 'marvels-spider-man-miles-morales', 'diablo-ii-resurrected', 'clair-obscur-expedition-33', 'gta4-steam', 'gtasa-de-steam', 'unrailed-2-back-on-track', 'resident-evil-2', 'resident-evil-7', 'blazblue-entropy-effect', 'dark-souls-iii', 'marvels-spider-man-remastered', 'marvels-spider-man-2', 'raidou-remastered', 'yakuza-like-a-dragon', 'batman-arkham-asylum-goty', 'batman-arkham-city-goty', 'metal-gear-solid-peace-walker', 'lonely-mountains-snow-riders', 'trails-in-the-sky-1st-chapter', 'subnautica-2', 'rdr1-steam', 'resident-evil-requiem', 'resident-evil-requiem-demo', 'resident-evil-6', 'resident-evil-revelations-2',
-                         'bioshock-infinite-epic', 'danganronpa-trigger-happy-havoc', 'life-is-strange-remastered', 'life-is-strange-2', 'project-zomboid', 'spiderheck', 'rounds', 'plateup', 'final-fantasy-tactics-ivalice-chronicles', 'age-of-empires-ii-hd', 'fallout-new-vegas', 'digimon-story-cyber-sleuth', 'final-fantasy-xv-demo', 'borderlands-3', 'zenless-zone-zero', 'jetboard-joust', 'sword-and-fairy-3', 'dead-as-disco', 'tung', 'darksiders-ii-deathinitive', 'nfs-most-wanted', 'nfs-underground-2', 'sekiro-shadows-die-twice', 'mudrunner', 'indivisible', 'terraria', 'risk-of-rain-2', 'jackal', 'stardew-valley', 'counter-strike-source', 'chuchel', 'botanicula', 'fallout-4', 'skyrim-special-edition', 'lego-batman-the-videogame', 'silent-hunter-3', 'just-cause-3', 'glyphica-typing-survival', 'grand-theft-auto-iii', 'postal-2', 'hotline-miami', 'max-payne-2', 'pico-park', 'dont-starve-together', 'a-hat-in-time', 'the-adventures-of-elliot', 'forza-horizon-4', 'tiny-tinas-wonderlands', 'far-cry-3', 'barotrauma', 'slay-the-spire-2', 'resident-evil-3', 'marvel-cosmic-invasion', 'haste', 'big-walk', 'ball-x-pit', 'just-volleyball-demo', 'farming-simulator-22-epic', 'max-payne-3', 'f1-2020', 'need-for-speed-the-run', 'bloons-td-6',
+                         'bioshock-infinite-epic', 'danganronpa-trigger-happy-havoc', 'life-is-strange-remastered', 'life-is-strange-2', 'project-zomboid', 'spiderheck', 'rounds', 'plateup', 'final-fantasy-tactics-ivalice-chronicles', 'age-of-empires-ii-hd', 'fallout-new-vegas', 'digimon-story-cyber-sleuth', 'final-fantasy-xv-demo', 'borderlands-3', 'zenless-zone-zero', 'jetboard-joust', 'sword-and-fairy-3', 'dead-as-disco', 'tung', 'darksiders-ii-deathinitive', 'nfs-most-wanted', 'nfs-underground-2', 'sekiro-shadows-die-twice', 'mudrunner', 'indivisible', 'terraria', 'risk-of-rain-2', 'jackal', 'stardew-valley', 'counter-strike-source', 'chuchel', 'botanicula', 'fallout-4', 'skyrim-special-edition', 'lego-batman-the-videogame', 'silent-hunter-3', 'just-cause-3', 'glyphica-typing-survival', 'grand-theft-auto-iii', 'postal-2', 'hotline-miami', 'max-payne-2', 'pico-park', 'dont-starve-together', 'a-hat-in-time', 'the-adventures-of-elliot', 'forza-horizon-4', 'tiny-tinas-wonderlands', 'far-cry-3', 'barotrauma', 'slay-the-spire-2', 'resident-evil-3', 'marvel-cosmic-invasion', 'vampire-crawlers', 'fumes', 'haste', 'big-walk', 'ball-x-pit', 'just-volleyball-demo', 'farming-simulator-22-epic', 'max-payne-3', 'f1-2020', 'need-for-speed-the-run', 'bloons-td-6',
                          'control', 'no-more-room-in-hell', 'red-faction', 'from-the-darkness', 'metal-gear-solid-4-master-collection', 'mycopunk', 'arctic-awakening', 'supermarket-together', 'robocop-rogue-city', 'blasphemous', 'nwjs-game-exe', 'kerbal-space-program', 'mafia-2', 'fallout-3', 'overlord-ii', 'rise-of-the-tomb-raider', 'lucieneslife', 'ubisoft-connect', 'unreal-gold', 'repo', 'osu', 'outlast', 'satisfactory', 'the-witcher-3', 'yakuza-6-the-song-of-life', 'euro-truck-simulator-2', 'gal-gun-2', 'hello-neighbor', 'borderlands-goty-enhanced', 'dead-space-2023', 'schedule-i', 'dokimon-quest', 'sonic-adventure-dx', 'requiem-avenging-angel', 'friends-vs-friends', 'fallout-4-other', 'skyrim-special-edition-other', 'wrc-9', 'doki-doki-literature-club',   # round 624
                          'outlast-2', 'batman-arkham-knight', 'dead-rising', 'reanimal', 'pragmata', 'what-lies-in-the-multiverse', 'muv-luv-photonflowers',   # round 625
                          'nioh-2', 'ghpc', 'murder-miners', 'crosscode', 'dead-island-definitive', 'football-manager-27', 'dead-or-alive-6', 'fifa-22', 'darksiders-warmastered-edition', 'grandchase', 'rotfront', 'bioshock', 'aliens-colonial-marines', 'hitman-blood-money', 'hitman-contracts', 'guacamelee-gold', 'nfs-porsche-unleashed', 'resident-evil-5', 'stalker-xray-engine', 'tales-of-zestiria', 'the-witcher-enhanced-edition', 'cult-of-the-lamb', 'baldurs-gate-3', 'vampire-bloodlines', 'goldsrc-hl-exe', 'arcade-paradise', 'toem', 'bendy-and-the-ink-machine', 'shroom-and-gloom', 'peak', 'tekken-7', 'call-of-duty-modern-warfare-2-2009', 'cyberpunk-2077', 'deadlock',
@@ -181,7 +308,282 @@ assert list(presets) == ['rdr2-steam', 'rdr2-other', 'gta5e-steam', 'gta5e-other
                          'the-binding-of-isaac-rebirth', 'mewgenics', 'doom-3-bfg-edition', 'darkest-dungeon', 'battle-brothers', 'balatro',   # build 632: gl-backend (OpenGL)
                          'borderlands-2', 'the-escapists-2', 'dark-souls-remastered',   # round 632 (the Steam CEG fix; D1.8, D1.9, D1.5)
                          'the-last-of-us-part-1',   # round 634 (the sixteen 512 GB reservations; tlou1-2026-11-06)
+                         'slime-rancher-2',   # 2026-11-08 (a tester's wintypes.dll copy; Discord)
+                         'far-cry-4',   # build 652 (Ubisoft Connect's games)
+                         'trackmania',   # build 666 (pull request #55; minBuild 666)
+                         'dying-light-the-beast', 'eslabong', 'find-the-needle-demo', 'fifa-23', 'grand-theft-auto-vice-city', 'la-noire-steam',
+                         'call-of-duty-world-at-war', 'dishonored', 'buckshot-roulette', 'arctic-drive-demo', 'brotato', 'quake-ii', 'resonance', 'replaced',
+                         'need-for-speed-shift', 'bulletstorm', 'doom-64', 'deponia-the-complete-journey', 'sc-jogos-barro-gt', 'angry-birds', 'into-the-breach',
+                         'freshwomen-season-1', 'gp-bikes', 'polybius', 'noita', 'battlefield-1942', 'mafia-classic', 'killer-instinct', 'the-witcher-2',
+                         'the-elder-scrolls-iv-oblivion', 'astro-tripper', 'baba-is-you', 'fear-and-hunger-2-termina', 'hearts-of-iron-iv', 'inscryption',
+                         'half-sword-demo', 'sonic-generations', 'yakuza-kiwami-3-dark-ties', 'call-of-duty-infinite-warfare', 'call-of-duty-modern-warfare-4',
+                         'bluefield', 'assassins-creed-brotherhood', 'metaphor-refantazio', 'prince-of-persia-the-lost-crown', 'football-manager-other', 'mirrors-edge',
+                         'need-for-speed-most-wanted-2012', 'crash-bandicoot-n-sane-trilogy', 'dark-deception-chapter-1', 'far-cry-3-folder', 'far-cry-4-folder',
+                         'kof-xiv-steam', 'dmc-devil-may-cry',   # night round 2026-11-11 (the new rows, in the list's order)
+                         'football-manager-2020', 'momo-game', 'watch-dogs', 'assassins-creed-black-flag-resynced', 'dragon-ball-fighterz',   # night round 2026-11-11, second part (rows that name an opt-in DLL W-OPTIN adds)
+                         'firewatch',   # round 660 (M044: smallRAMConfig only, minBuild 660; pinned below)
+                         'final-fantasy-resonance', 'bugsnax', 'fernbus-simulator',   # round 660 (M065, M113, M122: minBuild 660; pinned below)
+                         'unreal-tournament-goty',   # round 660 (M077: the x86 fault dump only, minBuild 660; pinned below)
+                         'state-of-decay-year-one', 'wreckfest',   # round 660 (M068, M078: minBuild 660; pinned below)
+                         'anodyne', 'day-of-the-tentacle-remastered',   # round 660 (M057, M062: minBuild 660; pinned below)
+                         'hitman-2016', 'metal-gear-solid-2-mc',   # round 660 (M038, M047: minBuild 660; pinned below)
+                         'demons-tilt', 'operator',   # round 660 (M027, M028: minBuild 660; pinned below)
+                         'planet-zoo-2', 'planet-coaster-2', 'onimusha-way-of-the-sword',   # round 660 (M020, M019: minBuild 660; pinned below)
+                         'meccha-chameleon',   # round 660 (M017: combase for the UE5 loading thread, minBuild 660; pinned below)
+                         'kingdom-come-deliverance-ii',   # round 660 (M015: the game DLL's RstrtMgr import, minBuild 660; pinned below)
+                         'lego-city-undercover',   # round 660 (LEGO City Undercover: d3d11-src.dll with the layer-format fix, minBuild 660; pinned below)
+                         'persona-3-reload',   # 2026-11-14, build 660 (upstream Madeira #568; pinned below with the night round's new rows)
+                         'skate2-pc',   # round 663 (item 7c: BCD's dxcompiler.dll for wgpu's Direct3D 12 shaders, minBuild 663; pinned below)
+                         'final-fantasy-xiii', 'one-more-lawn', 'enshrouded', 'the-sims-legacy-collection',
+                         'baldurs-gate-ii-enhanced-edition', 'days-gone', 'darwins-paradox', 'game-of-thrones-kingsroad',
+                         'nora-to-koujo-to-noraneko-heart', 'the-coffin-of-andy-and-leyley', 'brawlhalla', 'ground-branch', 'x-plane-12',   # round 668 (pinned below: NEW668)
+                         'the-plucky-squire', 'hitman-world-of-assassination', 'alice-madness-returns', 'dead-rising-2', 'catmailco',
+                         'legacy-of-kain-soul-reaver-1-2-remastered', 'sleeping-dogs-2012', 'jurassic-world-evolution',   # round 669 (pinned below: NEW669)
+                         'digimon-story-time-stranger', 'dumpster-gang', 'outrun-2006-coast-2-coast', 'one-piece-pirate-warriors-3',   # round 669, agent D
+                         'disney-speedstorm', 'devil-may-cry-hd-collection',   # round 677 (pinned below: NEW677)
+                         'persona-5-royal', 'the-phantom', 'car-for-sale-simulator-2023', 'tears-of-metal', 'turbodismount2',
+                         'mega-man-battle-network-legacy-collection-vol-1', 'far-cry-primal', 'demon-slayer-hinokami-chronicles-2',   # round 677 (S1)
+                         'slime-rancher', 'snapshot', 'the-long-dark', 'windbound-epic',   # round 677 (G4)
+                         'frostpunk-epic', 'assassins-creed-mirage',   # round 677 (G2)
+                         'thief-deadly-shadows',   # round 677 (A1)
+                         'nunholy',   # round 677 (G3 S1; taken out with the MIP_CLAMP_AUTO = 2 rows below)
+                         'battlefield-4', 'mass-effect-andromeda', 'need-for-speed-2015', 'need-for-speed-heat', 'star-wars-jedi-fallen-order',
+                         'the-sims-4', 'mass-effect-legendary-edition', 'unravel', 'vrchat', 'dont-starve', 'echo-weaver', 'pes-2021', 'naruto-ultimate-ninja-storm',
+                         'dragonsword-awakening', 'ultimate-marvel-vs-capcom-3', 'batman-arkham-asylum-epic', 'detroit-become-human', 'metro-exodus-enhanced-edition',
+                         'bright-memory-infinite', 'resident-evil-4-2023', 'shadow-of-the-tomb-raider', 'little-nightmares', 'cryptid-park',
+                         'old-school-runescape', 'slow-roads', 'underkeep', 'we-steal-from-old-people', 'fields-of-mistria', 'bloodborne-launcher',
+                         'half-life-2', 'resident-evil-4-2005', 'alan-wake', 'blur', 'ultra-street-fighter-iv', 'mount-and-blade-warband',
+                         'team-fortress-2', 'garrys-mod', 'left-4-dead-2', 'half-life-2-deathmatch', 'call-of-duty-modern-warfare-3', 'skyrim-2011',
+                         'splinter-cell-double-agent', 'teardown', 'dead-space-2', 'crysis', 'kingdom-come-deliverance', 'grim-dawn', 'little-nightmares-enhanced',
+                         'neon-abyss',   # round 707 .. round 714 (pinned below: NEW707)
                          'standard'], list(presets)
+# ROUND707B-BEGIN (generated from the list before and after round 707: lead-scratch gen707test.py)
+# Round 707 (owner 2026-11-22, "hepsi uygun"): the new rows, pinned and peeled off as the rounds before did.
+NEW707 = {
+    'battlefield-4': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'env.MADEIRA_DOCK_GAME_SCM = 1'], [(0, 1000000000), (652, 1000000000), (576, 1000000000)], {'steamAppIDs': [1238860], 'steamFolders': ['battlefield 4']}, [], []),
+    'mass-effect-andromeda': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'env.MADEIRA_DOCK_GAME_SCM = 1'], [(0, 1000000000), (652, 1000000000), (576, 1000000000)], {'steamAppIDs': [1238000], 'steamFolders': ['mass effect andromeda']}, [], []),
+    'need-for-speed-2015': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'env.MADEIRA_DOCK_GAME_SCM = 1'], [(0, 1000000000), (652, 1000000000), (576, 1000000000)], {'steamAppIDs': [1262540], 'steamFolders': ['need for speed']}, [], []),
+    'need-for-speed-heat': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'env.MADEIRA_DOCK_GAME_SCM = 1'], [(0, 1000000000), (652, 1000000000), (576, 1000000000)], {'steamAppIDs': [1222680]}, [], []),
+    'star-wars-jedi-fallen-order': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'env.MADEIRA_DOCK_GAME_SCM = 1'], [(0, 1000000000), (652, 1000000000), (576, 1000000000)], {'steamAppIDs': [1172380], 'steamFolders': ['jedi fallen order']}, [], []),
+    'the-sims-4': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'env.MADEIRA_DOCK_GAME_SCM = 1'], [(0, 1000000000), (652, 1000000000), (576, 1000000000)], {'steamAppIDs': [1222670], 'steamFolders': ['the sims 4']}, [], []),
+    'mass-effect-legendary-edition': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'env.MADEIRA_DOCK_GAME_SCM = 1'], [(0, 1000000000), (652, 1000000000), (576, 1000000000)], {'steamAppIDs': [1328670], 'steamFolders': ['mass effect legendary edition']}, [], []),
+    'unravel': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2', 'env.MADEIRA_DOCK_GAME_SCM = 1'], [(0, 1000000000), (652, 1000000000), (576, 1000000000)], {'steamAppIDs': [1225560], 'steamFolders': ['unravel']}, [], []),
+    'vrchat': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_DOCK_GAME_SCM = 1'], [(0, 1000000000), (576, 1000000000)], {'steamAppIDs': [438100], 'steamFolders': ['vrchat']}, [], []),
+    'dont-starve': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_D3D9 = emulated'], [(0, 1000000000), (598, 1000000000)], {'steamAppIDs': [219740], 'programs': [{'name': 'dontstarve_steam.exe'}]}, [], []),
+    'echo-weaver': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 1500'], [(0, 1000000000), (598, 1000000000), (598, 1000000000)], {'programs': [{'name': 'echo weaver.exe'}]}, [], []),
+    'pes-2021': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = dxdiagn,ddraw'], [(0, 1000000000), (652, 1000000000)], {'programs': [{'name': 'pes2021.exe'}]}, [], []),
+    'naruto-ultimate-ninja-storm': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_DINPUT_PAD = 1'], [(0, 1000000000), (708, 1000000000)], {'steamAppIDs': [495140], 'programs': [{'name': 'nsuns1.exe'}]}, [], []),
+    'dragonsword-awakening': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'typed-view-shadow = 1', 'typed-view-align = 4', 'view-census = 1'], [(0, 1000000000), (0, 1000000000), (0, 1000000000), (0, 1000000000)], {'steamAppIDs': [4570720], 'steamFolders': ['dragonsword  awakening'], 'programs': [{'name': 'dsclient-win64-shipping.exe'}, {'name': 'dsclient.exe'}]}, [], []),
+    'ultimate-marvel-vs-capcom-3': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_D3D9_X64 = dxmt'], [(0, 1000000000), (595, 1000000000)], {'steamAppIDs': [357190], 'steamFolders': ['ultimate marvel vs. capcom 3'], 'programs': [{'name': 'umvc3.exe'}]}, [], []),
+    'batman-arkham-asylum-epic': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_SPAWN_SWAP = BmLauncher.exe=ShippingPC-BmGame.exe'], [(0, 1000000000), (598, 1000000000)], {'programs': [{'name': 'batman.exe', 'steam': False, 'beside': 'ShippingPC-BmGame.exe'}, {'name': 'bmlauncher.exe', 'steam': False, 'beside': 'ShippingPC-BmGame.exe'}]}, [], []),
+    'detroit-become-human': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'vulkan = kosmickrisp', 'env.MADEIRA_GUEST_LOG_LIMIT = 4000', 'env.MADEIRA_X86_FAULT_DUMP = 1'], [(0, 1000000000), (668, 1000000000), (598, 1000000000), (598, 1000000000)], {'steamAppIDs': [1222140, 1224230], 'steamFolders': ['detroit become human', 'detroit become human demo'], 'programs': [{'name': 'detroitbecomehuman.exe'}]}, [], []),
+    'metro-exodus-enhanced-edition': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'd3d12-fl-12-1 = 1', 'd3d12-raytracing-tier = 10'], [(0, 1000000000), (540, 1000000000), (540, 1000000000)], {'steamAppIDs': [1449560], 'steamFolders': ['metro exodus enhanced edition']}, [], []),
+    'bright-memory-infinite': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = mfplay'], [(0, 1000000000), (652, 1000000000)], {'steamAppIDs': [1178830], 'steamFolders': ['brightmemoryinfinite'], 'programs': [{'name': 'brightmemoryinfinite-win64-shipping.exe'}]}, [], []),
+    'resident-evil-4-2023': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_KMT_ADAPTER = 1'], [(0, 1000000000), (598, 1000000000)], {'steamAppIDs': [2050650], 'steamFolders': ['resident evil 4  biohazard re4'], 'programs': [{'name': 're4.exe'}]}, [], []),
+    'shadow-of-the-tomb-raider': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 2000'], [(0, 1000000000), (630, 1000000000), (630, 1000000000)], {'steamAppIDs': [750920], 'steamFolders': ['shadow of the tomb raider'], 'programs': [{'name': 'sottr.exe'}]}, [], []),
+    'little-nightmares': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WER = 1'], [(0, 1000000000), (708, 1000000000)], {'steamAppIDs': [424840], 'steamFolders': ['little nightmares'], 'programs': [{'name': 'littlenightmares.exe'}]}, [], []),
+    'cryptid-park': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WINTYPES = 1'], [(0, 1000000000), (575, 1000000000)], {'programs': [{'name': 'cryptid park.exe'}]}, [], []),
+    'old-school-runescape': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], {'steamAppIDs': [1343370], 'steamFolders': ['old school runescape'], 'programs': [{'name': 'osclient.exe'}]}, [], []),
+    'slow-roads': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'oversize-reserve = 1', 'oversize-reserve-min-mb = 65000', 'env.MADEIRA_JUMBO_HALF = 2'], [(0, 1000000000), (652, 1000000000), (652, 1000000000), (652, 1000000000)], {'steamAppIDs': [3431300], 'steamFolders': ['slow roads'], 'programs': [{'name': 'slowroads.exe'}]}, [], []),
+    'underkeep': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], {'programs': [{'name': 'underkeep.exe'}]}, [], []),
+    'we-steal-from-old-people': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DOTNET_GCRegionRange = 400000000', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 800'], [(0, 1000000000), (579, 1000000000), (598, 1000000000), (598, 1000000000)], {'steamAppIDs': [5051080], 'steamFolders': ['we steal from old people the game'], 'programs': [{'name': 'westealfromoldpeople.exe'}]}, [], []),
+    'fields-of-mistria': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], {'steamAppIDs': [2142790], 'steamFolders': ['fields of mistria'], 'programs': [{'name': 'fieldsofmistria.exe'}]}, [], []),
+    'bloodborne-launcher': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = icuuc,icuin'], [(0, 1000000000), (708, 1000000000)], {'programs': [{'name': 'bloodborne.exe'}, {'name': 'play bloodborne.exe'}]}, [], []),
+    'half-life-2': (2, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_GUARD_NEIGHBOUR_PASS = 1', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (708, 1000000000), (710, 1000000000)], {'steamAppIDs': [220], 'steamFolders': ['half-life 2'], 'programs': [{'name': 'hl2.exe', 'steam': False}]}, [], []),
+    'resident-evil-4-2005': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamAppIDs': [254700], 'steamFolders': ['resident evil 4'], 'programs': [{'name': 'bio4.exe'}]}, [], []),
+    'alan-wake': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamFolders': ['alan wake'], 'programs': [{'name': 'alanwake.exe'}]}, [], []),
+    'blur': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'programs': [{'name': 'blur.exe'}]}, [], []),
+    'ultra-street-fighter-iv': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'programs': [{'name': 'ssfiv.exe'}]}, [], []),
+    'mount-and-blade-warband': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamFolders': ['mountblade warband'], 'programs': [{'name': 'mb_warband.exe'}]}, [], []),
+    'team-fortress-2': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamFolders': ['team fortress 2'], 'programs': [{'name': 'tf_win64.exe'}]}, [], []),
+    'garrys-mod': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamFolders': ['garrysmod'], 'programs': [{'name': 'gmod.exe'}]}, [], []),
+    'left-4-dead-2': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamFolders': ['left 4 dead 2'], 'programs': [{'name': 'left4dead2.exe'}]}, [], []),
+    'half-life-2-deathmatch': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamFolders': ['half-life 2 deathmatch'], 'programs': [{'name': 'hl2mp_win64.exe'}]}, [], []),
+    'call-of-duty-modern-warfare-3': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamFolders': ['call of duty modern warfare 3'], 'programs': [{'name': 'iw5sp.exe'}]}, [], []),
+    'skyrim-2011': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamFolders': ['skyrim'], 'programs': [{'name': 'tesv.exe'}]}, [], []),
+    'splinter-cell-double-agent': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_D9_VB_RANGE = 1'], [(0, 1000000000), (710, 1000000000)], {'steamFolders': ['splinter cell - double agent'], 'programs': [{'name': 'splintercell4.exe'}]}, [], []),
+    'teardown': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'indirect-expand = 1'], [(0, 1000000000), (712, 1000000000)], {'steamAppIDs': [1167630], 'steamFolders': ['teardown'], 'programs': [{'name': 'teardown.exe'}]}, [], []),
+    'dead-space-2': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.FEX_X87REDUCEDPRECISION = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1'], [(0, 1000000000), (580, 1000000000), (630, 1000000000)], {'steamAppIDs': [47780], 'steamFolders': ['dead space 2'], 'programs': [{'name': 'deadspace2.exe'}]}, [], []),
+    'crysis': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0'], [(0, 1000000000)], {'steamAppIDs': [17300], 'steamFolders': ['crysis'], 'programs': [{'name': 'crysis.exe', 'beside': 'CrySystem.dll'}]}, [], []),
+    'kingdom-come-deliverance': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0'], [(0, 1000000000)], {'steamAppIDs': [379430], 'steamFolders': ['kingdomcome'], 'programs': [{'name': 'kingdomcome.exe', 'beside': 'WHGame.dll'}]}, ['swap-mb = 3072', 'swap-mode = 2', 'swap-min-mb = 1'], [(600, 1000000000), (600, 1000000000), (600, 1000000000)]),
+    'grim-dawn': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 1500'], [(0, 1000000000), (630, 1000000000), (598, 1000000000), (598, 1000000000)], {'steamAppIDs': [219990], 'steamFolders': ['grim dawn'], 'programs': [{'name': 'grim dawn.exe'}]}, [], []),
+    'little-nightmares-enhanced': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'd3d12-bc-decode = 1'], [(0, 1000000000), (632, 1000000000)], {'programs': [{'name': 'little_nightmares_enhanced.exe'}, {'name': 'atlas-win64-shipping.exe'}]}, ['vram-mb = 512', 'pool = 512', 'pool-split = 1', 'swap-images = 1', 'swap-mb = 8192', 'swap-mode = 2', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_SWAP_MIN_KB = 64'], [(715, 1000000000), (715, 1000000000), (715, 1000000000), (715, 1000000000), (715, 1000000000), (715, 1000000000), (715, 1000000000), (715, 1000000000)]),
+    'neon-abyss': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 1500'], [(0, 1000000000), (598, 1000000000), (598, 1000000000)], {'programs': [{'name': 'neonabyss.exe'}]}, [], []),
+}
+for _id, (_ver, _lines, _builds, _match, _small, _sbuilds) in NEW707.items():
+    _p = presets[_id]
+    assert _p['version'] == _ver and _p['lines'][2:] == _lines and _p['line_builds'][2:] == _builds and _p['small'] == _small, (_id, _p)
+    assert _p.get('small_builds', []) == _sbuilds or not _small, (_id, _p)
+    assert _p['match'] == _match and 'minBuild' not in next(r for r in recs['rules'] if r['id'] == _id), (_id, _p['match'])
+    del presets[_id]
+    recs['rules'] = [r for r in recs['rules'] if r['id'] != _id]
+# ROUND707B-END
+
+# Round 669 (2026-11-17): the rows that got a line this round, taken back first (rounds stack: the newest comes off first), and the new rows,
+# pinned whole and taken out. Yakuza: Like a Dragon's v3 is its AVX switch (LAD-1).
+ROUND669 = {
+    'hogwarts-legacy': (3, [('env.MADEIRA_X64_IMAGE_NOCOPY = 1', 576, 1000000000), ('pool-split = 1', 0, 1000000000),
+                            ('env.MADEIRA_X86_FAULT_DUMP = 1', 598, 1000000000)]),   # A S11
+    'star-wars-galactic-racer': (3, [('env.MADEIRA_X86_FAULT_DUMP = 1', 598, 1000000000)]),   # A S2
+    'persona-3-reload': (3, [('env.MADEIRA_POOL_HEAD_RESERVE_MB = 128', 576, 1000000000)]),   # C P3R-1
+    'marvels-spider-man-remastered': (4, [('env.MADEIRA_CAGE_RELEASE = 1', 650, 1000000000)]),   # C SPM-1
+    'the-wolf-among-us-remastered': (None, [('dxmt = d3d11.mipClampBC=1', 577, 1000000000)]),   # C WOLF-1
+    'unrailed-2-back-on-track': (2, [('gl-backend = zink', 632, 1000000000), ('env.MADEIRA_GUEST_LOG = all', 626, 1000000000),
+                                     ('env.MADEIRA_GUEST_LOG_LIMIT = 800', 626, 1000000000)]),   # B S3
+    'doki-doki-literature-club': (2, [('env.MADEIRA_IMPORT_APPDIR = 1', 669, 1000000000)]),   # B S7
+    'gta4-steam': (9, [('env.MADEIRA_WOW_HOLD_FOR_GAME = 1', 669, 1000000000)]),   # 669: older builds' policy lacks the name   # E S1 (R7JQMP): the held window for the game's own folder
+}
+for _id, (_ver, _add) in ROUND669.items():
+    _p = presets[_id]
+    _r = next(r for r in recs['rules'] if r['id'] == _id)
+    _ver = _ver or _r['version']
+    assert _p['version'] == _ver and _r['version'] == _ver, (_id, _p['version'])
+    for _line, _lo, _hi in _add:
+        _at = [i for i, (l, b) in enumerate(zip(_p['lines'], _p['line_builds'])) if l == _line and b == (_lo, _hi)]
+        assert len(_at) == 1, (_id, _line)
+        del _p['lines'][_at[0]], _p['line_builds'][_at[0]]
+        _ri = [i for i, c in enumerate(_r['config']) if (text(c), *builds(c)) == (_line, _lo, _hi)]
+        assert len(_ri) == 1, (_id, _line)
+        del _r['config'][_ri[0]]
+    _p['version'] = _r['version'] = _ver - 1
+_lad = presets['yakuza-like-a-dragon']
+_lad_r = next(r for r in recs['rules'] if r['id'] == 'yakuza-like-a-dragon')
+assert _lad['version'] == 3 and _lad_r['switches'] == {'avx': True} and _lad['switches'] == 'avx: true', (_lad['switches'], _lad_r.get('switches'))
+del _lad_r['switches']
+_lad['switches'] = ''
+_lad['version'] = _lad_r['version'] = 2
+NEW669 = {
+    'the-plucky-squire': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_OPTIN_DLLS = mfplay'],
+        [(0, 1000000000), (576, 1000000000), (652, 1000000000)],
+        {'steamAppIDs': [1627570], 'steamFolders': ['the plucky squire'], 'programs': [{'name': 'storybook-win64-shipping.exe'}]}),
+    'hitman-world-of-assassination': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'oversize-reserve = 1', 'oversize-reserve-virtual = 1'],
+        [(0, 1000000000), (632, 1000000000), (663, 1000000000)],
+        {'steamAppIDs': [1659040], 'steamFolders': ['hitman 3', 'hitman world of assassination'], 'programs': [{'name': 'hitman3.exe'}]}),
+    'alice-madness-returns': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_GUEST_LOG = all',
+                                  'env.MADEIRA_GUEST_LOG_LIMIT = 800'], [(0, 1000000000), (598, 1000000000), (630, 1000000000), (630, 1000000000)],
+        {'steamAppIDs': [19680], 'steamFolders': ['alice madness returns'], 'programs': [{'name': 'alicemadnessreturns.exe'}]}),
+    'dead-rising-2': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 6000'],
+        [(0, 1000000000), (598, 1000000000), (598, 1000000000), (630, 1000000000)],
+        {'steamAppIDs': [45740], 'steamFolders': ['dead rising 2'], 'programs': [{'name': 'deadrising2.exe'}]}),
+    'catmailco': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WINTYPES = 1'], [(0, 1000000000), (575, 1000000000)],
+        {'steamAppIDs': [4380490], 'steamFolders': ['catmailco'], 'programs': [{'name': 'catmailco.exe'}]}),
+    'legacy-of-kain-soul-reaver-1-2-remastered': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)],
+        {'steamAppIDs': [2521380], 'steamFolders': ['soul reaver i-ii'], 'programs': [{'name': 'srx.exe'}]}),
+    'sleeping-dogs-2012': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1'], [(0, 1000000000), (669, 1000000000)],
+        {'programs': [{'name': 'hkship.exe'}]}),
+    'jurassic-world-evolution': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 448', 'env.BCD_EPIC_HOST_START = 1'],
+        [(0, 1000000000), (575, 1000000000), (598, 1000000000)], {'programs': [{'name': 'jwe.exe'}]}),   # E S2 (YXH5G8)
+    'digimon-story-time-stranger': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'oversize-reserve = 1', 'oversize-reserve-virtual = 1', 'oversize-reserve-mb = 4096',
+                                        'env.MADEIRA_X86_FAULT_DUMP = 1'], [(0, 1000000000), (632, 1000000000), (663, 1000000000), (632, 1000000000), (652, 1000000000)],
+        {'steamAppIDs': [1984270], 'steamFolders': ['digimon story time stranger'], 'programs': [{'name': 'digimon story time stranger.exe'}]}),   # D S6
+    'dumpster-gang': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'oversize-reserve = 1', 'oversize-reserve-min-mb = 32768', 'oversize-reserve-mb = 30720',
+                          'env.MADEIRA_CHILD_ARGS = RaccoonGame-Win64-Shipping.exe -ansimalloc', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 800',
+                          'env.MADEIRA_X86_FAULT_DUMP = 1'],
+        [(0, 1000000000), (632, 1000000000), (652, 1000000000), (632, 1000000000), (630, 1000000000), (652, 1000000000), (652, 1000000000), (652, 1000000000)],
+        {'steamAppIDs': [4895870], 'steamFolders': ['dumpster gang demo', 'dumpster gang'], 'programs': [{'name': 'raccoongame-win64-shipping.exe'}]}),   # D S5
+    'outrun-2006-coast-2-coast': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 8000'],
+        [(0, 1000000000), (598, 1000000000), (598, 1000000000), (630, 1000000000)],
+        {'steamAppIDs': [4730], 'steamFolders': ['outrun2006 coast 2 coast'], 'programs': [{'name': 'or2006c2c.exe'}]}),   # D S7
+    'one-piece-pirate-warriors-3': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 8000',
+                                        'env.MADEIRA_GUEST_LOG = all'], [(0, 1000000000), (598, 1000000000), (598, 1000000000), (630, 1000000000), (598, 1000000000)],
+        {'steamAppIDs': [331600], 'steamFolders': ['oppw3'], 'programs': [{'name': 'oppw3.exe'}]}),   # D S8
+}
+# Round 677 (2026-11-19): the new rows, pinned whole and taken out first (the newest round comes off first).
+NEW677 = {
+    'disney-speedstorm': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = mfplay'], [(0, 1000000000), (652, 1000000000)],
+        {'steamAppIDs': [1537830], 'steamFolders': ['disneyspeedstorm'], 'programs': [{'name': 'disney_speedstorm_x64_rtl.exe'}]}),   # G1 S3
+    'devil-may-cry-hd-collection': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WG_64BIT = 1', 'env.MADEIRA_OPTIN_DLLS = msvproc,mfasfsrcsnk,wmvdecod,wmadmod',
+                                        'env.MADEIRA_WG_VPROC = 1'], [(0, 1000000000), (626, 1000000000), (626, 1000000000), (626, 1000000000)],
+        {'steamAppIDs': [631510], 'steamFolders': ['devil may cry hd collection'], 'programs': [{'name': 'dmc3.exe'}, {'name': 'dmc2.exe'}, {'name': 'dmc1.exe'}]}),   # G1 S4
+    'persona-5-royal': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 416', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'pool-split = 1', 'pool-above-window = 1'],
+        [(0, 1000000000), (575, 1000000000), (576, 1000000000), (0, 1000000000), (602, 1000000000)],   # G2-S6: pool-above-window
+        {'steamAppIDs': [1687950], 'steamFolders': ['p5r'], 'programs': [{'name': 'p5r.exe'}]}),   # S1-S1 (proof PFHB6Z)
+    'the-phantom': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WINTYPES = 1', 'env.DXMT_WSI_MONITOR_IDENTITY = 1', 'env.DXMT_WSI_MODE_TABLE = 1',
+                        'env.MADEIRA_FEX_AVX = 1'], [(0, 1000000000), (575, 1000000000), (0, 1000000000), (0, 1000000000), (0, 1000000000)],
+        {'programs': [{'name': 'the phantom.exe'}]}),   # S1-S9 (proof XHXA2T)
+    'car-for-sale-simulator-2023': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WINTYPES = 1'], [(0, 1000000000), (575, 1000000000)],
+        {'steamAppIDs': [2248760], 'steamFolders': ['car for sale simulator 2023'], 'programs': [{'name': 'car for sale simulator 2023.exe'}]}),   # S1-S8
+    'tears-of-metal': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WINTYPES = 1'], [(0, 1000000000), (575, 1000000000)],
+        {'steamAppIDs': [1913120], 'steamFolders': ['tears of metal'], 'programs': [{'name': 'tom.exe'}]}),   # S1-S8
+    'turbodismount2': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WINTYPES = 1'], [(0, 1000000000), (575, 1000000000)],
+        {'steamAppIDs': [2280350], 'steamFolders': ['turbodismount2'], 'programs': [{'name': 'turbodismount2.exe'}]}),   # S1-S8
+    'mega-man-battle-network-legacy-collection-vol-1': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 192'], [(0, 1000000000), (575, 1000000000)],
+        {'steamAppIDs': [1798010], 'steamFolders': ['megaman_battlenetwork_legacycollection_vol1'], 'programs': [{'name': 'mmbn_lc1.exe'}]}),   # S1-S4
+    'far-cry-primal': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 192'], [(0, 1000000000), (575, 1000000000)],
+        {'steamAppIDs': [371660], 'steamFolders': ['far cry primal'], 'programs': [{'name': 'fcprimal.exe'}]}),   # S1-S5
+    'demon-slayer-hinokami-chronicles-2': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 512'], [(0, 1000000000), (575, 1000000000)],
+        {'programs': [{'name': 'apk2.exe'}, {'name': 'apk2-win64-shipping.exe'}]}),   # S1-S3
+    'slime-rancher': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_MIP_CLAMP_AUTO = 1'], [(0, 1000000000), (625, 1000000000)],
+        {'steamAppIDs': [433340], 'steamFolders': ['slime rancher'], 'programs': [{'name': 'slimerancher.exe'}]}),   # G4-S2 (1FMBDV)
+    'snapshot': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_MIP_CLAMP_AUTO = 1'], [(0, 1000000000), (625, 1000000000)],
+        {'programs': [{'name': 'snapshot!.exe'}]}),   # G4-S2 (ZSRCD4)
+    'the-long-dark': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WINTYPES = 1'], [(0, 1000000000), (575, 1000000000)],
+        {'steamFolders': ['thelongdark'], 'programs': [{'name': 'tld.exe'}]}),   # G4-S7 (FEEQ9C)
+    'windbound-epic': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.BCD_EPIC_HOST_START = 1'], [(0, 1000000000), (598, 1000000000)],
+        {'programs': [{'name': 'windbound.exe', 'steam': False}]}),   # G4-S6 (MZN07P)
+    'frostpunk-epic': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.BCD_EPIC_HOST_START = 1'], [(0, 1000000000), (598, 1000000000)],
+        {'programs': [{'name': 'frostpunk.exe', 'steam': False}]}),   # G2-S1 (APCRNF)
+    'assassins-creed-mirage': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 544', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1'],
+        [(0, 1000000000), (575, 1000000000), (576, 1000000000)], {'programs': [{'name': 'acmirage.exe'}]}),   # G2-S4 (CB607Y)
+    'thief-deadly-shadows': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_D3D8 = d3d9', 'env.MADEIRA_X86_FAULT_DUMP = 1'],
+        [(0, 1000000000), (602, 1000000000), (624, 1000000000)], {'programs': [{'name': 't3.exe'}, {'name': 't3main.exe'}]}),   # A1-S11 (C6YVG8)
+}
+# Round 677 (A1 S2): Need for Speed: Most Wanted (2012) v2 (the EA launcher's service manager and the EA app's DLL set), taken back to v1 for the pins below.
+_nfs = presets['need-for-speed-most-wanted-2012']
+_nfs_r = next(r for r in recs['rules'] if r['id'] == 'need-for-speed-most-wanted-2012')
+assert _nfs['version'] == 2 and _nfs['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = rstrtmgr',
+                                                     'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr', 'env.MADEIRA_DOCK_GAME_SCM = 1'], _nfs
+assert _nfs['line_builds'][2:] == [(0, 1000000000), (579, 651), (652, 1000000000), (576, 1000000000)], _nfs['line_builds']
+assert _nfs_r['config'][3:] == [{'line': 'env.MADEIRA_OPTIN_DLLS = rstrtmgr', 'minBuild': 579, 'maxBuild': 651},
+                                {'line': 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr', 'minBuild': 652},
+                                {'line': 'env.MADEIRA_DOCK_GAME_SCM = 1', 'minBuild': 576}], _nfs_r['config']
+_nfs['lines'] = _nfs['lines'][:4]
+_nfs['line_builds'] = _nfs['line_builds'][:3] + [(579, 1000000000)]
+_nfs_r['config'] = _nfs_r['config'][:3] + [{'line': 'env.MADEIRA_OPTIN_DLLS = rstrtmgr', 'minBuild': 579}]
+_nfs_r['notes'] = _nfs_r['notes'][:-2]
+_nfs['version'] = _nfs_r['version'] = 1
+assert _nfs['match'] == _nfs_r['match'] == {'steamAppIDs': [1262560], 'steamFolders': ['need for speed(tm) most wanted'], 'programs': [{'name': 'nfs13.exe'}]}, _nfs['match']   # round 677 (G2 S3)
+_nfs['match'] = _nfs_r['match'] = {'steamAppIDs': [1262560]}
+# Round 677 (G3 S1; the owner's decision of 2026-11-19): MADEIRA_MIP_CLAMP_AUTO = 2 (build 680, tools/patch-dxmt-bc-half.py, d3d11-src.dll) for
+# Shroom and Gloom, Schedule I and the new Nunholy row. 2026-11-20 (the owner's rule that nothing that works may break): no
+# env.MADEIRA_D3D11_SRC = 1 line (Schedule I plays on devices whose GPU samples BC); from build 681 the app links d3d11-src.dll for value 2
+# only on a GPU that cannot sample BC (WineProcessBridge.m bcd_gpu_samples_bc), so "= 2" starts at 681 and each "= 1" line ends at 680
+# (Shroom and Gloom v3, Schedule I v4, Nunholy v2; versions 2, 3 and 1 of build 680 were never published). Taken back for the pins below.
+_sg, _sg_r = presets['shroom-and-gloom'], next(r for r in recs['rules'] if r['id'] == 'shroom-and-gloom')
+assert _sg['version'] == 3 and _sg['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0'], _sg
+assert _sg['small'] == ['env.MADEIRA_MIP_CLAMP_AUTO = 1', 'env.MADEIRA_MIP_CLAMP_AUTO = 2'] \
+    and _sg['small_builds'] == [(625, 680), (681, 1000000000)], _sg
+assert _sg['match'] == _sg_r['match'] == {'steamAppIDs': [3271280], 'steamFolders': ['shroom and gloom'], 'programs': [{'name': 'shroom and gloom.exe'}]}
+_sg['small'], _sg['small_builds'] = ['env.MADEIRA_MIP_CLAMP_AUTO = 1'], [(625, 1000000000)]
+_sg_r['smallRAMConfig'] = [{'line': 'env.MADEIRA_MIP_CLAMP_AUTO = 1', 'minBuild': 625}]
+_sg['match'] = _sg_r['match'] = {'programs': [{'name': 'shroom and gloom.exe'}]}
+_sg_r['notes'] = _sg_r['notes'][:-8]
+_sg['version'] = _sg_r['version'] = 1
+_si, _si_r = presets['schedule-i'], next(r for r in recs['rules'] if r['id'] == 'schedule-i')
+assert _si['version'] == 4 and _si['lines'][-2:] == ['env.MADEIRA_MIP_CLAMP_AUTO = 1', 'env.MADEIRA_MIP_CLAMP_AUTO = 2'] \
+    and _si['line_builds'][-2:] == [(625, 680), (681, 1000000000)] and _si['small'] == [], _si
+_si['lines'], _si['line_builds'] = _si['lines'][:-1], _si['line_builds'][:-2] + [(625, 1000000000)]
+_si_r['config'] = _si_r['config'][:-2] + [{'line': 'env.MADEIRA_MIP_CLAMP_AUTO = 1', 'minBuild': 625}]
+_si_r['notes'] = _si_r['notes'][:-8]
+_si['version'] = _si_r['version'] = 2
+_nh = presets['nunholy']
+assert _nh['version'] == 2 and _nh['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0'] and _nh['line_builds'][2:] == [(0, 1000000000)] \
+    and _nh['small'] == ['env.MADEIRA_MIP_CLAMP_AUTO = 2'] and _nh['small_builds'] == [(681, 1000000000)] \
+    and _nh['match'] == {'programs': [{'name': 'nunholy.exe'}]} and 'minBuild' not in next(r for r in recs['rules'] if r['id'] == 'nunholy'), _nh
+del presets['nunholy']
+recs['rules'] = [r for r in recs['rules'] if r['id'] != 'nunholy']
+for _id, (_ver, _lines, _builds, _match) in NEW677.items():
+    _p = presets[_id]
+    assert _p['version'] == _ver and _p['lines'][2:] == _lines and _p['line_builds'][2:] == _builds and _p['small'] == [], (_id, _p)
+    assert _p['match'] == _match and 'minBuild' not in next(r for r in recs['rules'] if r['id'] == _id), (_id, _p['match'])
+    del presets[_id]
+    recs['rules'] = [r for r in recs['rules'] if r['id'] != _id]
+for _id, (_ver, _lines, _builds, _match) in NEW669.items():
+    _p = presets[_id]
+    assert _p['version'] == _ver and _p['lines'][2:] == _lines and _p['line_builds'][2:] == _builds and _p['small'] == [], (_id, _p)
+    assert _p['match'] == _match and 'minBuild' not in next(r for r in recs['rules'] if r['id'] == _id), (_id, _p['match'])
+    del presets[_id]
+    recs['rules'] = [r for r in recs['rules'] if r['id'] != _id]
 
 catalog_keys = set(re.findall(r'ConfigOption\(key: "([^"]+)"', catalog))
 for ident, p in presets.items():
@@ -221,6 +623,416 @@ header = block(profiles, '        if lines.isEmpty { lines = [', ']')
 assert 'Madeira' not in header and '# BCD settings for' in header, header
 print('PASS: forty-six lists in order, each starting "# BCD\'s recommended settings for", no key twice, every non-env key in '
       'the settings catalog, no Social Club DLL lines, "Madeira" in no line, title or GameProfile header')
+
+# Night round 2026-11-11 (the lead's list v56): the new rows are pinned here (with their match), then taken out of `presets` and `recs`; the lines and
+# versions added to rows that already existed are checked and taken off too, so every pin below reads the lists as they were before the night (the
+# way round 631's and build 634's lines are). NIGHT: row -> (the new version, the lines added as (text, first build, last build), the old lines that now
+# end at build 651 because a newer line replaces them from 652, as (text, first build)).
+NIGHT = {
+    'dragon-ball-sparking-zero': (2, [('typed-view-shadow = 1', 0, 1000000000), ('typed-view-align = 4', 0, 1000000000)], []),
+    'dying-light': (3, [('env.MADEIRA_GUEST_LOG = all', 652, 1000000000), ('env.MADEIRA_GUEST_LOG_LIMIT = 800', 652, 1000000000)], []),
+    '1000xresist': (2, [('env.MADEIRA_REAL_SUSPEND = 1', 620, 1000000000)], []),
+    'dark-souls-iii': (3, [], []),
+    'nfs-underground-2': (3, [('env.MADEIRA_WOW_RWX_PLAIN = 1', 598, 1000000000)], []),
+    'just-cause-3': (3, [('env.MADEIRA_GPU_TRACE = slow=150,30,1', 652, 1000000000)], [('env.MADEIRA_GPU_TRACE = slow=150,30,3', 624)]),
+    'slay-the-spire-2': (6, [('pool-window-cut = 1', 624, 1000000000)], []),
+    'max-payne-3': (3, [('env.MADEIRA_GUEST_LOG = all', 626, 1000000000), ('env.MADEIRA_GUEST_LOG_LIMIT = 800', 626, 1000000000), ('env.MADEIRA_POOL_LAZY_WINDOWS = 1', 630, 1000000000)], []),
+    'control': (2, [('env.MADEIRA_DOCK_KEEP_ALIVE = Control_DX11.exe;Control_DX12.exe', 652, 1000000000), ('env.MADEIRA_SPIN_DUMP_REGS = 1', 652, 1000000000)], []),
+    'no-more-room-in-hell': (3, [('env.MADEIRA_X64_IMAGE_NOCOPY = 1', 652, 1000000000)], []),
+    'fallout-3': (3, [('env.MADEIRA_WIN_TEXT = 1', 624, 1000000000), ('env.MADEIRA_REG_TRACE = 1', 624, 1000000000)], []),
+    'the-witcher-3': (3, [('env.MADEIRA_JUMBO_HALF = 2', 652, 1000000000), ('oversize-reserve = 1', 632, 1000000000), ('oversize-reserve-mb = 6144', 632, 1000000000)], [('env.MADEIRA_JUMBO_HALF = 1', 624)]),
+    'requiem-avenging-angel': (3, [('env.MADEIRA_GPU_TRACE = 14,2,1', 652, 1000000000)], [('env.MADEIRA_GPU_TRACE = 20,2,1', 630)]),
+    'reanimal': (2, [('env.MADEIRA_D3D12_CAPS_BY_FAMILY = 1', 652, 1000000000)], []),
+    'pragmata': (2, [('env.MADEIRA_KUSER_KEEP_REGS = 1', 602, 1000000000)], []),
+    'resident-evil-requiem': (4, [('env.MADEIRA_KUSER_KEEP_REGS = 1', 602, 1000000000)], []),   # round 660 (M020)
+    'crosscode': (2, [('env.MADEIRA_OPTIN_DLLS = dxva2', 652, 1000000000)], []),
+    'football-manager-27': (3, [('env.MADEIRA_KUSER_KEEP_REGS = 1', 652, 1000000000)], []),
+    'bioshock': (2, [('env.MADEIRA_FILE_TRACE_LIMIT = 20000', 652, 1000000000)], [('env.MADEIRA_FILE_TRACE_LIMIT = 6000', 630)]),
+    'hitman-contracts': (2, [('env.MADEIRA_D3D8 = d3d9', 602, 1000000000)], []),
+    'resident-evil-5': (2, [('env.MADEIRA_APP_DLL_SHADOW = winmm.dll', 630, 1000000000)], []),
+    'burnout-paradise': (2, [('env.MADEIRA_DOCK_INSTALL_SKIP = directx', 626, 1000000000), ('env.MADEIRA_PAD_EARLY_SLOT = 1', 630, 1000000000)], []),
+    'halo-the-master-chief-collection': (2, [('env.MADEIRA_OPTIN_DLLS = dxva2', 575, 1000000000)], []),
+    'the-binding-of-isaac-rebirth': (2, [('env.MADEIRA_X86_FAULT_DUMP = 1', 624, 1000000000)], []),
+    'mewgenics': (2, [('env.MADEIRA_THIN_RESERVE = 1', 652, 1000000000), ('env.MADEIRA_THIN_RESERVE_MB = 16', 652, 1000000000)], []),
+    'balatro': (2, [('env.MADEIRA_GUEST_LOG = all', 598, 1000000000), ('env.MADEIRA_GUEST_LOG_LIMIT = 400', 598, 1000000000), ('env.MADEIRA_FRAME_STATS = 1', 598, 1000000000), ('env.MADEIRA_FILE_TRACE = 1', 630, 1000000000), ('env.MADEIRA_FILE_TRACE_LIMIT = 4000', 630, 1000000000)], []),
+    'ghost-of-tsushima': (6, [('env.MADEIRA_OPTIN_DLLS = tbs,ntdsapi,evr', 652, 1000000000)], []),
+}
+# The new rows: version, lines after the two header lines, their builds, smallRAMConfig, and the match.
+NIGHT_NEW = {
+    'dying-light-the-beast': (2, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.LC_ALL = en_US.UTF-8', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 800', 'd3d12-fl-12-1 = 1', 'd3d12-pipeline-library = 1'], [(0, 1000000000), (0, 1000000000), (576, 1000000000), (598, 1000000000), (598, 1000000000), (540, 1000000000), (576, 1000000000)], [], {'steamAppIDs': [3008130], 'steamFolders': ['dying light the beast'], 'programs': [{'name': 'dyinglightgame_thebeast_x64_rwdi.exe'}]}),
+    'eslabong': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_LOCK_ORPHAN = stamped'], [(0, 1000000000), (480, 1000000000)], [], {'steamAppIDs': [4560660], 'steamFolders': ['eslabong'], 'programs': [{'name': 'eslabong.exe'}]}),
+    'find-the-needle-demo': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_CHILD_ARGS = FindTheNeedle.exe --rendering-driver d3d12', 'd3d12-typed-uav-load = 1', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 1500'], [(0, 1000000000), (630, 1000000000), (0, 1000000000), (630, 1000000000), (630, 1000000000)], [], {'steamAppIDs': [5165210], 'steamFolders': ['find the needle demo'], 'programs': [{'name': 'findtheneedle.exe'}]}),
+    'fifa-23': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_D3D11_SRC = 1'], [(0, 1000000000), (652, 1000000000)], [], {'programs': [{'name': 'fifa23.exe'}]}),
+    'grand-theft-auto-vice-city': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_D3D8 = d3d9'], [(0, 1000000000), (602, 1000000000)], [], {'steamAppIDs': [12110], 'steamFolders': ['grand theft auto vice city'], 'programs': [{'name': 'gta-vc.exe'}]}),
+    'la-noire-steam': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_DOCK_GAME_SCM = 1', 'env.MADEIRA_FEX_AVX = 0', 'env.MADEIRA_SPAWN_BLOCK = RockstarErrorHandler', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'pool-split = 1', 'env.MADEIRA_OPTIN_DLLS = tbs', 'env.MADEIRA_POOL_LAZY_WINDOWS = 1', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 800'], [(0, 1000000000), (576, 1000000000), (576, 1000000000), (576, 1000000000), (576, 1000000000), (576, 1000000000), (579, 1000000000), (630, 1000000000), (626, 1000000000), (626, 1000000000)], [], {'steamAppIDs': [110800], 'steamFolders': ['l.a.noire'], 'programs': [{'name': 'playlan.exe', 'steam': True}, {'name': 'lan.exe', 'steam': True}]}),
+    'call-of-duty-world-at-war': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_FRAME_STATS = 1', 'env.MADEIRA_PAUSE_IN_BACKGROUND = 1', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 6000'], [(0, 1000000000), (630, 1000000000), (630, 1000000000), (630, 1000000000), (630, 1000000000), (630, 1000000000)], [], {'steamAppIDs': [10090], 'steamFolders': ['call of duty world at war'], 'programs': [{'name': 'codwaw.exe'}]}),
+    'dishonored': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_PAUSE_IN_BACKGROUND = 1'], [(0, 1000000000), (630, 1000000000)], [], {'steamAppIDs': [205100], 'steamFolders': ['dishonored'], 'programs': [{'name': 'dishonored.exe'}]}),
+    'buckshot-roulette': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], [], {'steamFolders': ['buckshot roulette'], 'programs': [{'name': 'buckshot roulette.exe'}]}),
+    'arctic-drive-demo': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WINTYPES = 1'], [(0, 1000000000), (624, 1000000000)], [], {'steamAppIDs': [4601500], 'steamFolders': ['arctic drive demo'], 'programs': [{'name': 'arctic drive.exe'}]}),
+    'brotato': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_PAD_EARLY_SLOT = 1', 'gl-backend = zink'], [(0, 1000000000), (630, 1000000000), (632, 1000000000)], [], {'steamFolders': ['brotato'], 'programs': [{'name': 'brotato.exe'}]}),
+    'quake-ii': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_AUDIO_IO_MS = 5', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 60000', 'env.MADEIRA_REG_TRACE = 1', 'env.MADEIRA_GUEST_LOG = all'], [(0, 1000000000), (625, 1000000000), (630, 1000000000), (630, 1000000000), (624, 1000000000), (598, 1000000000)], [], {'steamAppIDs': [2320], 'steamFolders': ['quake 2'], 'programs': [{'name': 'quake2ex_steam.exe'}]}),
+    'resonance': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_AUDIO_IO_MS = 5'], [(0, 1000000000), (625, 1000000000)], [], {'programs': [{'name': 'resonance.exe'}]}),
+    # v2 (2026-11-16, thebcd69/bcd-games#42): darkaeden's working set from build 665 (pool copy, real suspension, wintypes, split pool).
+    'replaced': (2, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_VDCFG_PATH = 1', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_REAL_SUSPEND = 1',
+                     'env.MADEIRA_WINTYPES = 1', 'pool-split = 1', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 800'],
+                 [(0, 1000000000), (580, 1000000000)] + [(665, 1000000000)] * 4 + [(626, 1000000000), (626, 1000000000)], [], {'steamAppIDs': [4261860], 'steamFolders': ['replaced demo'], 'programs': [{'name': 'replaced.exe'}]}),
+    'need-for-speed-shift': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_D3D9_LAST = 1'], [(0, 1000000000), (630, 1000000000), (598, 1000000000)], [], {'programs': [{'name': 'shift.exe'}]}),
+    'bulletstorm': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_TLS_CLEAR_OWN_PROCESS = 1'], [(0, 1000000000), (630, 1000000000), (600, 1000000000)], [], {'steamAppIDs': [99810], 'steamFolders': ['bulletstorm'], 'programs': [{'name': 'shippingpc-stormgame.exe'}]}),
+    'doom-64': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], [], {'steamAppIDs': [1148590], 'steamFolders': ['doom 64'], 'programs': [{'name': 'doom64_x64.exe'}]}),
+    'deponia-the-complete-journey': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], [], {'steamAppIDs': [292910], 'steamFolders': ['deponia the complete journey'], 'programs': [{'name': 'deponia.exe'}]}),
+    'sc-jogos-barro-gt': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], [], {'steamAppIDs': [1990740], 'steamFolders': ['sc jogos'], 'programs': [{'name': 'sc jogos launcher.exe'}, {'name': 'barro gt.exe'}]}),
+    'angry-birds': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], [], {'programs': [{'name': 'angrybirds.exe'}]}),
+    'into-the-breach': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], [], {'steamAppIDs': [590380], 'steamFolders': ['into the breach'], 'programs': [{'name': 'breach.exe'}]}),
+    'freshwomen-season-1': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink', 'env.MADEIRA_GUEST_LOG = all'], [(0, 1000000000), (632, 1000000000), (598, 1000000000)], [], {'steamAppIDs': [1350650], 'steamFolders': ['freshwomen']}),
+    'gp-bikes': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], [], {'steamAppIDs': [848050], 'steamFolders': ['gp bikes'], 'programs': [{'name': 'gpbikes.exe'}]}),
+    'polybius': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], [], {'steamAppIDs': [906120], 'steamFolders': ['polybius'], 'programs': [{'name': 'polybius.exe'}]}),
+    'noita': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)], [], {'steamAppIDs': [881100], 'steamFolders': ['noita'], 'programs': [{'name': 'noita.exe'}]}),
+    'battlefield-1942': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_D3D8 = d3d9'], [(0, 1000000000), (602, 1000000000)], [], {'programs': [{'name': 'bf1942.exe'}]}),
+    'mafia-classic': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_D3D8 = d3d9', 'env.MADEIRA_X86_FAULT_DUMP = 1'], [(0, 1000000000), (602, 1000000000), (624, 1000000000)], [], {'steamFolders': ['mafia'], 'programs': [{'name': 'game.exe', 'beside': 'ls3df.dll'}, {'name': 'setup.exe', 'beside': 'ls3df.dll'}, {'name': 'mafiasetup.exe', 'beside': 'ls3df.dll'}]}),
+    'killer-instinct': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0'], [(0, 1000000000)], [('env.MADEIRA_MIP_CLAMP_AUTO = 1', 625, 1000000000)], {'steamAppIDs': [577940], 'steamFolders': ['killer instinct'], 'programs': [{'name': 'killerinstinctx64_r.exe'}]}),
+    'the-witcher-2': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 40000', 'env.MADEIRA_REG_TRACE = 1'], [(0, 1000000000), (597, 1000000000), (597, 1000000000), (624, 1000000000)], [], {'steamAppIDs': [20920], 'steamFolders': ['the witcher 2'], 'programs': [{'name': 'witcher2.exe'}]}),
+    # round 668 (A1, merge N045): v2 adds the file trace (PM0T90: the launcher exits 0 after Play, nothing failing)
+    'the-elder-scrolls-iv-oblivion': (2, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_DOCK_SCRIPT_REGISTRY = 1', 'env.MADEIRA_REG_TRACE = 1', 'env.MADEIRA_WIN_TEXT = 1', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 6000'], [(0, 1000000000), (591, 1000000000), (624, 1000000000), (624, 1000000000), (630, 1000000000), (630, 1000000000)], [], {'steamAppIDs': [22330], 'steamFolders': ['oblivion'], 'programs': [{'name': 'oblivion.exe'}, {'name': 'oblivionlauncher.exe'}]}),
+    'astro-tripper': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_TLS_CLEAR_OWN_PROCESS = 1', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 4000', 'env.MADEIRA_GUEST_LOG = all'], [(0, 1000000000), (580, 1000000000), (630, 1000000000), (630, 1000000000), (630, 1000000000), (630, 1000000000)], [], {'steamAppIDs': [110600], 'steamFolders': ['astrotripper', 'astro tripper'], 'programs': [{'name': 'astrotripper.exe'}]}),
+    'baba-is-you': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_D3D9_X64 = dxmt'], [(0, 1000000000), (595, 1000000000)], [], {'steamFolders': ['baba is you'], 'programs': [{'name': 'baba is you.exe'}]}),
+    'fear-and-hunger-2-termina': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_CHILD_ARGS = Game.exe --disable-accelerated-video-decode --disable-accelerated-video-encode', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 400'], [(0, 1000000000), (630, 1000000000), (598, 1000000000), (598, 1000000000)], [], {'steamAppIDs': [2171440], 'steamFolders': ['fear & hunger 2 termina'], 'programs': [{'name': 'game.exe', 'beside': 'nw_elf.dll'}, {'name': 'game.exe', 'beside': 'nw.dll'}]}),
+    'hearts-of-iron-iv': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr'], [(0, 1000000000), (652, 1000000000)], [], {'steamAppIDs': [394360], 'steamFolders': ['hearts of iron iv'], 'programs': [{'name': 'hoi4.exe'}, {'name': 'dowser.exe'}]}),
+    'inscryption': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WOW_RWX_PLAIN = 1'], [(0, 1000000000), (652, 1000000000)], [], {'steamAppIDs': [1092790], 'steamFolders': ['inscryption'], 'programs': [{'name': 'inscryption.exe'}]}),
+    'half-sword-demo': (2, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_MIP_CLAMP_AUTO = 1'], [(0, 1000000000), (652, 1000000000)], [('swap-mb = 3072', 630, 1000000000), ('swap-mode = 2', 630, 1000000000), ('swap-min-mb = 1', 630, 1000000000)], {'steamAppIDs': [2642680], 'steamFolders': ['half sword demo'], 'programs': [{'name': 'halfswordue5.exe'}]}),   # v2: round 660 (M018, the small-RAM swap lines)
+    'sonic-generations': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_DOCK_SCRIPT_REGISTRY = 1'], [(0, 1000000000), (652, 1000000000)], [], {'steamAppIDs': [71340], 'steamFolders': ['sonic generations'], 'programs': [{'name': 'sonicgenerations.exe'}]}),
+    'yakuza-kiwami-3-dark-ties': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 512', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_KUSER_KEEP_REGS = 1'], [(0, 1000000000), (575, 1000000000), (576, 1000000000), (602, 1000000000)], [], {'steamAppIDs': [3937550], 'steamFolders': ['yakuzakiwami3'], 'programs': [{'name': 'yakuzakiwami3.exe'}]}),
+    'call-of-duty-infinite-warfare': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'oversize-reserve = 1'], [(0, 1000000000), (632, 1000000000)], [], {'steamAppIDs': [292730], 'steamFolders': ['call of duty - infinite warfare'], 'programs': [{'name': 'iw7_ship.exe'}]}),
+    'call-of-duty-modern-warfare-4': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_FEX_AVX = 1', 'env.MADEIRA_OPTIN_DLLS = tbs'], [(0, 1000000000), (576, 1000000000), (579, 1000000000)], [], {'steamFolders': ['cod-mw4'], 'programs': [{'name': 'sp26-cod.exe'}]}),
+    'bluefield': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = tbs'], [(0, 1000000000), (579, 1000000000)], [], {'programs': [{'name': 'bluefield-win64-shipping.exe'}, {'name': 'bluefield.exe'}]}),
+    'assassins-creed-brotherhood': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 4000'], [(0, 1000000000), (630, 1000000000), (630, 1000000000), (630, 1000000000)], [], {'programs': [{'name': 'acbsp.exe'}, {'name': 'assassinscreedbrotherhood.exe'}]}),
+    'metaphor-refantazio': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 352', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_KUSER_KEEP_REGS = 1'], [(0, 1000000000), (575, 1000000000), (576, 1000000000), (602, 1000000000)], [], {'steamAppIDs': [2679460], 'steamFolders': ['metaphor'], 'programs': [{'name': 'metaphor.exe'}]}),
+    'prince-of-persia-the-lost-crown': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_KUSER_KEEP_REGS = 1', 'env.MADEIRA_USD_OSVERSION = 1'], [(0, 1000000000), (602, 1000000000), (630, 1000000000)], [], {'steamAppIDs': [2751000], 'steamFolders': ['prince of persia the lost crown'], 'programs': [{'name': 'thelostcrown.exe'}]}),
+    'football-manager-other': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_KUSER_KEEP_REGS = 1'], [(0, 1000000000), (652, 1000000000)], [], {'programs': [{'name': 'fm.exe', 'steam': False}]}),
+    'mirrors-edge': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_NLS_EXTRA = 1'], [(0, 1000000000), (652, 1000000000)], [], {'programs': [{'name': 'mirrorsedge.exe'}]}),
+    'need-for-speed-most-wanted-2012': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = rstrtmgr'], [(0, 1000000000), (579, 1000000000)], [], {'steamAppIDs': [1262560]}),
+    'crash-bandicoot-n-sane-trilogy': (2, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_WSI_MONITOR_IDENTITY = 1', 'env.DXMT_WSI_MODE_TABLE = 1', 'env.DXMT_DISPLAY_MODE_STATS = 1', 'env.MADEIRA_X86_FAULT_DUMP = 1'], [(0, 1000000000), (630, 1000000000), (630, 1000000000), (652, 1000000000), (598, 1000000000)], [],   # v2: round 660 (M061) the x86 fault dump
+      {'steamAppIDs': [731490], 'steamFolders': ['crash bandicoot - n sane trilogy'], 'programs': [{'name': 'crashbandicootnsanetrilogy.exe'}]}),
+    'dark-deception-chapter-1': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 400'], [(0, 1000000000), (598, 1000000000), (598, 1000000000)], [], {'programs': [{'name': 'ddeception.exe'}, {'name': 'ddeception-win64-shipping.exe'}]}),
+    'far-cry-3-folder': (2, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 8000', 'env.MADEIRA_REG_TRACE = 1', 'env.MADEIRA_X86_FAULT_DUMP = 1', 'env.MADEIRA_OVERLAPPED_SYSTEM_APC = 1', 'env.MADEIRA_FEX_ARENA_REAP = 1'], [(0, 1000000000), (576, 1000000000), (576, 1000000000), (624, 1000000000), (630, 1000000000), (666, 1000000000), (668, 1000000000)], [], {'programs': [{'name': 'farcry3.exe', 'beside': 'fc3.dll'}, {'name': 'farcry3_d3d11.exe', 'beside': 'fc3.dll'}]}),
+    'far-cry-4-folder': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 8000', 'env.MADEIRA_REG_TRACE = 1'], [(0, 1000000000), (576, 1000000000), (576, 1000000000), (624, 1000000000)], [], {'programs': [{'name': 'farcry4.exe', 'beside': 'fc64.dll'}]}),
+    'kof-xiv-steam': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink', 'env.MESA_GL_VERSION_OVERRIDE = 4.3', 'env.MESA_GLSL_VERSION_OVERRIDE = 430'], [(0, 1000000000), (652, 1000000000), (652, 1000000000), (652, 1000000000)], [], {'steamAppIDs': [571260], 'steamFolders': ['the king of fighters xiv'], 'programs': [{'name': 'kofxiv.exe'}]}),
+    'dmc-devil-may-cry': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_GUEST_LOG = all'], [(0, 1000000000), (598, 1000000000)], [], {'steamAppIDs': [220440], 'steamFolders': ['dmc devil may cry'], 'programs': [{'name': 'dmc-devilmaycry.exe'}]}),
+    'football-manager-2020': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 512', 'env.MADEIRA_OPTIN_DLLS = avicap32'], [(0, 1000000000), (575, 1000000000), (652, 1000000000)], [], {'steamAppIDs': [1100600], 'steamFolders': ['football manager 2020'], 'programs': [{'name': 'fm.exe', 'steam': True}]}),
+    'momo-game': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = coremessaging'], [(0, 1000000000), (652, 1000000000)], [], {'programs': [{'name': 'momo game.exe'}]}),
+    'watch-dogs': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = dxdiagn,ddraw'], [(0, 1000000000), (652, 1000000000)], [], {'steamAppIDs': [243470], 'programs': [{'name': 'watch_dogs.exe'}]}),
+    'assassins-creed-black-flag-resynced': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_OPTIN_DLLS = gameinput'], [(0, 1000000000), (0, 1000000000), (652, 1000000000)], [], {'steamAppIDs': [3751950], 'steamFolders': ["assassin's creed black flag resynced"], 'programs': [{'name': 'acblackflag.exe'}]}),
+    'dragon-ball-fighterz': (2, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = twinapi.appcore,msvcp_win', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1'], [(0, 1000000000), (652, 1000000000), (576, 1000000000)], [], {'steamAppIDs': [678950], 'programs': [{'name': 'dbfighterz.exe'}, {'name': 'red-win64-shipping.exe'}]}),
+}
+def _tup(item):
+    return (item, 0, 10 ** 9) if isinstance(item, str) else (item['line'], item.get('minBuild', 0), item.get('maxBuild', 10 ** 9))
+for _id, (_ver, _lines, _builds, _small, _match) in NIGHT_NEW.items():
+    _p = presets[_id]
+    assert _p['version'] == _ver and _p['lines'][2:] == _lines and _p['line_builds'][2:] == _builds and \
+        list(zip(_p['small'], [b[0] for b in _p['small_builds']], [b[1] for b in _p['small_builds']])) == _small, (_id, _p)
+    assert _p['match'] == _match and _p['switches'] == '' and 'minBuild' not in next(r for r in recs['rules'] if r['id'] == _id), (_id, _p['match'])
+    del presets[_id]
+import copy
+recs = copy.deepcopy(recs)
+recs['rules'] = [r for r in recs['rules'] if r['id'] not in NIGHT_NEW]
+# Round 660 M023 (agent K7R, build 663): The Witcher 3 v4 (oversize-reserve-virtual, oversize-scan, the fault report) and HITMAN (2016) v2
+# (oversize-reserve-virtual). Checked here, then taken out, so every pin below reads the two rows as they were (v3 and v1).
+ROUND663 = {
+    'the-witcher-3': (4, [('oversize-reserve-virtual = 1', 663, 10 ** 9), ('oversize-scan = 1', 663, 10 ** 9), ('env.MADEIRA_X86_FAULT_DUMP = 1', 652, 10 ** 9)]),
+    'hitman-2016': (2, [('oversize-reserve-virtual = 1', 663, 10 ** 9)]),
+}
+for _id, (_ver, _add) in ROUND663.items():
+    _p = presets[_id]
+    _r = next(r for r in recs['rules'] if r['id'] == _id)
+    assert _p['version'] == _ver and _r['version'] == _ver, (_id, _p['version'])
+    assert [(l, b) for l, b in zip(_p['lines'], _p['line_builds'])][-len(_add):] == [(l, (lo, hi)) for l, lo, hi in _add], (_id, _p['lines'])
+    for _line, _lo, _hi in _add:
+        _at = [i for i, (l, b) in enumerate(zip(_p['lines'], _p['line_builds'])) if l == _line and b == (_lo, _hi)]
+        assert len(_at) == 1, (_id, _line)
+        del _p['lines'][_at[0]], _p['line_builds'][_at[0]]
+        _ri = [i for i, c in enumerate(_r['config']) if _tup(c) == (_line, _lo, _hi)]
+        assert len(_ri) == 1, (_id, _line)
+        del _r['config'][_ri[0]]
+    _p['version'] = _r['version'] = _ver - 1
+# Port of 2026-11-14 (build 660; upstream Madeira #568 by Henry Morin and its follow-up 43c2011 by 125hz): Persona 3 Reload. The rule starts with build
+# 660, so no older build gets it (its AVX switch included); typed-view-align/typed-view-shadow are the Horizon fix, the other lines the tester's working
+# list, real-suspend in its downloadable form (env.MADEIRA_REAL_SUSPEND, minBuild 620 as for 1000xRESIST). Pinned here, then taken out like the night
+# round's new rows, so the pins below read the lists as before.
+_p3r_r = next(r for r in recs['rules'] if r['id'] == 'persona-3-reload')
+_p3r = presets['persona-3-reload']
+# round 668 (K1 S12; G8AT1P): v2 adds exe-window-mb = 384 (minBuild 575)
+assert _p3r_r['version'] == 2 and _p3r_r['minBuild'] == 660 and _p3r_r['switches'] == {'avx': True}, _p3r_r
+assert _p3r['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'typed-view-align = 16', 'typed-view-shadow = 1', 'pool-split = 1',
+                             'env.MADEIRA_REAL_SUSPEND = 1', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'exe-window-mb = 384'] \
+    and _p3r['line_builds'][2:] == [(0, 10 ** 9)] * 4 + [(620, 10 ** 9), (576, 10 ** 9), (575, 10 ** 9)] and _p3r['small'] == [], _p3r
+assert _p3r['match'] == {'steamAppIDs': [2161700], 'steamFolders': ['p3r'], 'programs': [{'name': 'p3r.exe'}]}, _p3r['match']
+assert 'Ported on 2026-11-14 from the tested list of Henry Morin (willfaust/Madeira #568' in ' '.join(_p3r_r['notes'])
+del presets['persona-3-reload']
+recs['rules'] = [r for r in recs['rules'] if r['id'] != 'persona-3-reload']
+# Round 660 (M002): LEGO City Undercover, a 64-bit Direct3D 11 game whose first Present ended the app (CAMetalLayer pixel format 0): the
+# layer-format fix reaches it only through d3d11-src.dll from build 660. Pinned, then taken out like the rows above.
+_lego_r = next(r for r in recs['rules'] if r['id'] == 'lego-city-undercover')
+_lego = presets['lego-city-undercover']
+assert _lego_r['version'] == 1 and _lego_r['minBuild'] == 660 and 'switches' not in _lego_r, _lego_r
+assert _lego['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_D3D11_SRC = 1'] \
+    and _lego['line_builds'][2:] == [(0, 10 ** 9), (660, 10 ** 9)] and _lego['small'] == [], _lego
+assert _lego['match'] == {'steamAppIDs': [578330], 'steamFolders': ['lego city undercover'], 'programs': [{'name': 'legolcur_dx11.exe'}]}, _lego['match']
+del presets['lego-city-undercover']
+recs['rules'] = [r for r in recs['rules'] if r['id'] != 'lego-city-undercover']
+# Round 660 (M015): Kingdom Come: Deliverance II's game DLL imports RstrtMgr.DLL; the row starts with build 660.
+_kcd_r = next(r for r in recs['rules'] if r['id'] == 'kingdom-come-deliverance-ii')
+_kcd = presets['kingdom-come-deliverance-ii']
+assert _kcd_r['version'] == 1 and _kcd_r['minBuild'] == 660 and 'switches' not in _kcd_r, _kcd_r
+assert _kcd['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = rstrtmgr'] and _kcd['small'] == [], _kcd
+assert _kcd['match'] == {'steamAppIDs': [1771300], 'steamFolders': ['kingdomcomedeliverance2'],
+                         'programs': [{'name': 'kingdomcome.exe', 'beside': 'WHGameArm.dll'}]}, _kcd['match']
+del presets['kingdom-come-deliverance-ii']
+recs['rules'] = [r for r in recs['rules'] if r['id'] != 'kingdom-come-deliverance-ii']
+# Round 660 (M017): MECCHA CHAMELEON, the UE5 loading thread without COM; the row starts with build 660.
+_mc_r = next(r for r in recs['rules'] if r['id'] == 'meccha-chameleon')
+_mc = presets['meccha-chameleon']
+assert _mc_r['version'] == 1 and _mc_r['minBuild'] == 660 and 'switches' not in _mc_r, _mc_r
+assert _mc['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = combase'] and _mc['small'] == [], _mc
+assert _mc['match'] == {'steamAppIDs': [4704690], 'programs': [{'name': 'penguinhotel.exe'}, {'name': 'penguinhotel-win64-shipping.exe'}]}, _mc['match']
+del presets['meccha-chameleon']
+recs['rules'] = [r for r in recs['rules'] if r['id'] != 'meccha-chameleon']
+# Round 663 (item 7c): skate. 2 PC port, a wgpu program: BCD's dxcompiler.dll (DXC 1.9) for its Direct3D 12 shaders, which Wine's FXC cannot
+# compile (JQ0202), and the shared fence wgpu creates (0XWQCV); the row starts with build 663, the first build that ships dxcompiler-optin.dll.
+_sk_r = next(r for r in recs['rules'] if r['id'] == 'skate2-pc')
+_sk = presets['skate2-pc']
+assert _sk_r['version'] == 1 and _sk_r['minBuild'] == 663 and 'switches' not in _sk_r, _sk_r
+assert _sk['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'd3d12-fence-flags = 1', 'env.MADEIRA_OPTIN_DLLS = dxcompiler'] and _sk['small'] == [], _sk
+assert _sk['match'] == {'programs': [{'name': 'skate2-pc.exe'}]}, _sk['match']
+del presets['skate2-pc']
+recs['rules'] = [r for r in recs['rules'] if r['id'] != 'skate2-pc']
+# Round 660 (M020, M019): Planet Zoo 2, Planet Coaster 2, ONIMUSHA: the lines auto-tune kept on the device and the KUSER line; from build 660.
+for _id, _lines, _match in (
+        ('final-fantasy-resonance', ['env.MADEIRA_KUSER_KEEP_REGS = 1', 'env.MADEIRA_VCRT_ARM64_KEY = 1', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1'],   # v2 (round 668, G2 S16)
+         {'steamAppIDs': [3259780]}),
+        ('bugsnax', ['env.MADEIRA_FRAME_STATS = 1', 'env.MADEIRA_GUEST_LOG = all', 'env.MADEIRA_GUEST_LOG_LIMIT = 400', 'env.MADEIRA_FILE_TRACE = 1',
+                     'env.MADEIRA_FILE_TRACE_LIMIT = 20000'], {'steamAppIDs': [674140], 'programs': [{'name': 'bugsnax.exe'}]}),
+        ('fernbus-simulator', ['exe-window-mb = 512', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1'],
+         {'steamFolders': ['fernbus simulator'], 'programs': [{'name': 'fernbus-win64-shipping.exe'}]}),
+        ('unreal-tournament-goty', ['env.MADEIRA_X86_FAULT_DUMP = 1'],
+         {'steamAppIDs': [13240], 'steamFolders': ['unreal tournament'], 'programs': [{'name': 'unrealtournament.exe'}]}),
+        ('state-of-decay-year-one', ['gpu-card = nvidia-gtx1060'], {'steamAppIDs': [329430], 'steamFolders': ['state of decay yose'], 'programs': [{'name': 'stateofdecay.exe'}]}),
+        ('wreckfest', ['env.DXMT_WSI_MONITOR_IDENTITY = 1', 'env.DXMT_WSI_MODE_TABLE = 1', 'env.DXMT_DISPLAY_MODE_STATS = 1', 'env.MADEIRA_GUEST_LOG = all'],
+         {'steamAppIDs': [228380], 'steamFolders': ['wreckfest'], 'programs': [{'name': 'wreckfest_x64.exe'}, {'name': 'wreckfest.exe'}]}),
+        ('anodyne', ['env.MADEIRA_WOW_RWX_PLAIN = 1', 'env.MADEIRA_D3D9_LAST = 1'], {'programs': [{'name': 'anodyne.exe'}]}),   # v2 (round 668, T1: AIR, not Mono)
+        ('day-of-the-tentacle-remastered', ['gl-backend = zink', 'env.MADEIRA_GUEST_LOG = all'],
+         {'steamAppIDs': [388210], 'steamFolders': ['day of the tentacle remastered'], 'programs': [{'name': 'dott.exe'}]}),
+        ('hitman-2016', ['oversize-reserve = 1'], {'steamAppIDs': [236870], 'steamFolders': ['hitman'], 'programs': [{'name': 'hitman.exe'}]}),
+        ('metal-gear-solid-2-mc', ['env.MADEIRA_WG_64BIT = 1', 'env.MADEIRA_OPTIN_DLLS = msvproc', 'env.MADEIRA_WG_VPROC = 1', 'env.MADEIRA_GUEST_LOG = all',
+                                   'env.MADEIRA_GUEST_LOG_LIMIT = 800'], {'steamFolders': ['mgs2'], 'programs': [{'name': 'metal gear solid2.exe'}]}),
+        ('demons-tilt', ['env.DXMT_WSI_MONITOR_IDENTITY = 1', 'env.DXMT_WSI_MODE_TABLE = 1'], {'programs': [{'name': "demon's tilt.exe"}]}),
+        ('operator', ['dxmt = d3d11.mipClampBC=2'],
+         {'steamAppIDs': [1913370], 'steamFolders': ['operator'], 'programs': [{'name': 'operator.exe', 'steam': True}]}),
+        ('planet-zoo-2', ['exe-window-mb = 512', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_OPTIN_DLLS = sfc,sfc_os,tbs', 'env.MADEIRA_KUSER_KEEP_REGS = 1'],
+         {'steamAppIDs': [3219030], 'programs': [{'name': 'planetzoo2.exe'}]}),
+        ('planet-coaster-2', ['exe-window-mb = 512', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_KUSER_KEEP_REGS = 1'],
+         {'steamAppIDs': [2688950], 'programs': [{'name': 'planetcoaster2.exe'}]}),
+        ('onimusha-way-of-the-sword', ['exe-window-mb = 608', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_KUSER_KEEP_REGS = 1'],
+         {'steamFolders': ['onimushawots'], 'programs': [{'name': 'onimushawots.exe'}]})):
+    _rr = next(r for r in recs['rules'] if r['id'] == _id)
+    _pp = presets[_id]
+    assert _rr['version'] == {'final-fantasy-resonance': 2, 'anodyne': 2}.get(_id, 1) and _rr['minBuild'] == 660 and 'switches' not in _rr, _rr   # round 668: FF Resonance v2, Anodyne v2
+    assert _pp['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0'] + _lines and _pp['small'] == [] and _pp['match'] == _match, (_id, _pp)
+    assert 'FEX_MULTIBLOCK' not in json.dumps(_rr), _id   # an emulator experiment inside a protection layer is the owner's decision (round 660, section 4)
+    del presets[_id]
+    recs['rules'] = [r for r in recs['rules'] if r['id'] != _id]
+# Round 660 (M044): Firewatch, the clamp on devices under 10 GB only; a 12 GB device gets the standard lines.
+_fw = presets['firewatch']
+_fw_r = next(r for r in recs['rules'] if r['id'] == 'firewatch')
+assert _fw_r['version'] == 1 and _fw_r['minBuild'] == 660 and 'switches' not in _fw_r, _fw_r
+assert _fw['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0'] and _fw['small'] == ['env.MADEIRA_MIP_CLAMP_AUTO = 1'], _fw
+assert _fw['small_builds'] == [(625, 1000000000)] and _fw['match'] == {'steamAppIDs': [383870], 'programs': [{'name': 'firewatch.exe'}]}, _fw
+del presets['firewatch']
+recs['rules'] = [r for r in recs['rules'] if r['id'] != 'firewatch']
+# Round 660: rows the night round had already changed, changed again; their round-660 lines are taken out first, so NIGHT reads them as before.
+ROUND660 = {
+    'mewgenics': (3, [('env.MADEIRA_AUDIO_IO_MS = 5', 625, 1000000000)]),   # M029: the device evidence (NZ3EFT, XX0KAV): audio passes 695 ms short
+    'rise-of-the-tomb-raider': (2, [('env.MADEIRA_D3D11_SRC = 1', 652, 1000000000)]),   # M050: d3d11-src.dll refuses the oversized back buffer (SBZ4D6)
+    'final-fantasy-resonance-demo': (4, [('env.MADEIRA_KUSER_KEEP_REGS = 1', 602, 1000000000)]),   # M065/M020: the protector's KUSER read
+    'resident-evil-requiem-demo': (4, [('env.MADEIRA_X86_FAULT_DUMP = 1', 598, 1000000000)]),   # M083: the registers behind the table object
+    'doom-3-bfg-edition': (2, [('env.MADEIRA_GL_EXTENSIONS_MAX = 0', 660, 1000000000)]),   # M063: the whole GL_EXTENSIONS text (MSSWB4)
+    'metal-gear-solid-peace-walker': (2, [('env.MADEIRA_GUEST_LOG = all', 598, 1000000000), ('env.MADEIRA_GUEST_LOG_LIMIT = 800', 598, 1000000000)]),   # M086
+    'quaver': (2, [('env.MADEIRA_GUEST_LOG = all', 598, 1000000000), ('env.MADEIRA_FILE_TRACE = 1', 598, 1000000000),
+                   ('env.MADEIRA_FILE_TRACE_LIMIT = 8000', 630, 1000000000)]),   # M131: what it reads before 'already running'
+    'clair-obscur-expedition-33': (3, [('env.MADEIRA_OPTIN_DLLS = mfplay,dbgcore', 652, 1000000000), ('env.MADEIRA_FILE_TRACE = 1', 598, 1000000000),
+                                       ('env.MADEIRA_FILE_TRACE_LIMIT = 100000', 630, 1000000000)]),   # M064: the WmfMedia experiment
+}
+# Round 668 (2026-11-16): the rows that got a line this round, taken back to their round-660 state first (rounds stack: the newest
+# comes off first). Quaver (K1 S9), The Binding of Isaac (K1 S7), REANIMAL (K1 S10; its App IDs and folders are checked here too).
+ROUND668 = {
+    'quaver': (3, [('gl-backend = zink', 632, 1000000000)]),
+    'the-binding-of-isaac-rebirth': (3, [('env.MADEIRA_WOW_JUMBO_INSIDE = 2', 668, 1000000000)]),   # 668: lists may set it from this build
+    'reanimal': (3, [('env.MADEIRA_X64_IMAGE_NOCOPY = 1', 576, 1000000000)]),
+    'the-last-of-us-part-1': (26, [('env.MADEIRA_MFC_DOCK = 1', 591, 1000000000)]),   # A1 S8: MFC in a Dock start
+    'final-fantasy-tactics-ivalice-chronicles': (4, [('env.MADEIRA_GUEST_LOG = all', 598, 1000000000), ('env.MADEIRA_GUEST_LOG_LIMIT = 1500', 598, 1000000000),
+                                                     ('env.MADEIRA_X86_FAULT_DUMP = 1', 598, 1000000000)]),   # G2 S13: the game's own D3D12 lines
+    'zenless-zone-zero': (2, [('env.MADEIRA_GUEST_LOG = all', 630, 1000000000), ('env.MADEIRA_GUEST_LOG_LIMIT = 800', 630, 1000000000)]),   # N047
+    'goldsrc-hl-exe': (2, [('gl-backend = zink', 632, 1000000000)]),   # N074 (G3): BCD's OpenGL for hw.dll; Half-Life's App ID and folder, checked below
+}
+assert presets['reanimal']['match'] == {'steamAppIDs': [2129530, 4019420], 'steamFolders': ['reanimal', 'reanimal demo'], 'programs': [{'name': 'reanimal.exe'}]}
+for _id, (_ver, _add) in ROUND668.items():
+    _p = presets[_id]
+    _r = next(r for r in recs['rules'] if r['id'] == _id)
+    assert _p['version'] == _ver and _r['version'] == _ver, (_id, _p['version'])
+    for _line, _lo, _hi in _add:
+        _at = [i for i, (l, b) in enumerate(zip(_p['lines'], _p['line_builds'])) if l == _line and b == (_lo, _hi)]
+        assert len(_at) == 1, (_id, _line)
+        del _p['lines'][_at[0]], _p['line_builds'][_at[0]]
+        _ri = [i for i, c in enumerate(_r['config']) if _tup(c) == (_line, _lo, _hi)]
+        assert len(_ri) == 1
+        del _r['config'][_ri[0]]
+    _p['version'] = _r['version'] = _ver - 1
+presets['reanimal']['match'] = {'programs': [{'name': 'reanimal.exe'}]}
+assert presets['goldsrc-hl-exe']['match'] == {'steamAppIDs': [70], 'steamFolders': ['half-life'], 'programs': [{'name': 'hl.exe', 'beside': 'sw.dll'}]}
+presets['goldsrc-hl-exe']['match'] = {'programs': [{'name': 'hl.exe', 'beside': 'sw.dll'}]}
+next(r for r in recs['rules'] if r['id'] == 'goldsrc-hl-exe')['match'] = {'programs': [{'name': 'hl.exe', 'beside': 'sw.dll'}]}
+next(r for r in recs['rules'] if r['id'] == 'reanimal')['match'] = {'programs': [{'name': 'reanimal.exe'}]}
+# Round 668: the new rows (K1 S6 FINAL FANTASY XIII, K1 S5 One More Lawn, G2 S1 Enshrouded, G4 S3 The Sims Legacy Collection), pinned whole.
+NEW668 = {
+    'final-fantasy-xiii': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.DXMT_MAX_VRAM_MB = 2048', 'env.MADEIRA_D3D9_LAST = 1'],
+        [(0, 1000000000), (668, 1000000000), (597, 1000000000)], {'steamAppIDs': [292120], 'steamFolders': ['final fantasy xiii'], 'programs': [{'name': 'ffxiiiimg.exe'}]}),
+    'one-more-lawn': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'oversize-reserve = 1', 'oversize-reserve-min-mb = 65000'],
+        [(0, 1000000000), (632, 1000000000), (652, 1000000000)], {'steamAppIDs': [5378110], 'steamFolders': ['one more lawn'], 'programs': [{'name': 'onemorelawn.exe'}]}),
+    # + the memory lines of bcd-games #57 (RageMC): helper memory small enough that iOS keeps the Metal compiler service
+    'enshrouded': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'vulkan = kosmickrisp', 'env.MADEIRA_GUEST_LOG_LIMIT = 4000', 'env.MADEIRA_X86_FAULT_DUMP = 1',
+                       'mempool-mb = 2048', 'env.MADEIRA_POOL_MARGIN_MB = 3072', 'swap-mb = 4096', 'swap-mode = 2', 'vram-mb = 4096'],
+        [(0, 1000000000), (668, 1000000000), (598, 1000000000), (598, 1000000000), (658, 1000000000), (665, 1000000000), (630, 1000000000),
+         (630, 1000000000), (658, 1000000000)], {'steamAppIDs': [1203620], 'steamFolders': ['enshrouded'], 'programs': [{'name': 'enshrouded.exe'}]}),
+    'the-sims-legacy-collection': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'vulkan = moltenvk'],
+        [(0, 1000000000), (660, 1000000000)], {'steamAppIDs': [3314060], 'steamFolders': ['the sims legacy collection']}),
+    # Merge N021 (G1): Baldur's Gate II: EE, OpenGL only; the 1998 original has the same program name, hence beside OpenAL32.dll
+    'baldurs-gate-ii-enhanced-edition': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink'], [(0, 1000000000), (632, 1000000000)],
+        {'steamAppIDs': [257350], 'steamFolders': ["baldur's gate ii enhanced edition"], 'programs': [{'name': 'baldur.exe', 'beside': 'OpenAL32.dll'}]}),
+    # G1 (merge N041, N022): Days Gone: the nocopy line auto-tune kept, the BC clamp it named after the kill, no spatial audio (668)
+    'days-gone': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'dxmt = d3d11.mipClampBC=1', 'env.MADEIRA_AUDIO_SPATIAL = 0'],
+        [(0, 1000000000), (576, 1000000000), (577, 1000000000), (668, 1000000000)], {'steamAppIDs': [1259420], 'steamFolders': ['days gone'], 'programs': [{'name': 'daysgone.exe'}]}),
+    # Merge N042 (K1 S10): the standing nocopy line as an experiment for two Unreal games whose first start filled the JIT pool
+    'darwins-paradox': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1'], [(0, 1000000000), (576, 1000000000)],
+        {'steamAppIDs': [2989180], 'steamFolders': ["darwin's paradox"], 'programs': [{'name': 'darwinparadox-win64-shipping.exe'}]}),
+    'game-of-thrones-kingsroad': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1'], [(0, 1000000000), (576, 1000000000)],
+        {'steamAppIDs': [3183280], 'steamFolders': ['game of thrones kingsroad'], 'programs': [{'name': 'projectt-win64-shipping.exe'}]}),
+    # Merge N043 (A1): log only (the file trace and the guest log name what the game read before its logger's NULL read)
+    'nora-to-koujo-to-noraneko-heart': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_FILE_TRACE = 1', 'env.MADEIRA_FILE_TRACE_LIMIT = 6000',
+                                            'env.MADEIRA_GUEST_LOG = all'], [(0, 1000000000), (630, 1000000000), (630, 1000000000), (626, 1000000000)],
+        {'steamAppIDs': [3027620], 'programs': [{'name': 'ノラと皇女と野良猫ハート.exe'}]}),
+    # Merge N048 (A1): the NW.js row's lines for a Dock start by App ID, plus the 32-bit fault dump
+    'the-coffin-of-andy-and-leyley': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0',
+        'env.MADEIRA_CHILD_ARGS = Game.exe --disable-accelerated-video-decode --disable-accelerated-video-encode', 'env.MADEIRA_GUEST_LOG = all',
+        'env.MADEIRA_GUEST_LOG_LIMIT = 400', 'env.MADEIRA_X86_FAULT_DUMP = 1'],
+        [(0, 1000000000), (630, 1000000000), (598, 1000000000), (598, 1000000000), (598, 1000000000)],
+        {'steamAppIDs': [2378900], 'steamFolders': ['the coffin of andy and leyley'], 'programs': [{'name': 'game.exe', 'beside': 'nw_elf.dll'}]}),
+    # Merge N007 (G1): Brawlhalla's Adobe AIR.dll: the five msi DLLs and mscms (mscms-optin.dll from build 668)
+    'brawlhalla': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,mscms'],
+        [(0, 1000000000), (668, 1000000000)], {'steamAppIDs': [291550], 'steamFolders': ['brawlhalla'], 'programs': [{'name': 'brawlhalla.exe'}]}),
+    # Merge N077 (T1): Ground Branch, the two lines auto-tune kept in a 20-minute session (no graphics tip: that is the heavy games' only)
+    'ground-branch': (1, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'env.MADEIRA_OPTIN_DLLS = dxva2'],
+        [(0, 1000000000), (576, 1000000000), (575, 1000000000)],
+        {'steamAppIDs': [16900], 'steamFolders': ['ground branch'], 'programs': [{'name': 'groundbranch.exe'}, {'name': 'groundbranch-win64-shipping.exe'}]}),
+    # The owner's X-Plane 12 test (build 667): BCD's OpenGL for the context its plugins use, and its own log lines
+    # v3 (round 669): its profile needs Vulkan memory and semaphores shared with OpenGL: KosmicKrisp, its opaque fds, Zink on it
+    # v7 (the owner's tests on 699 and 700, build 701): every graphics default in X-Plane's own settings.txt at its lowest
+    # v8 (the owner's test on 701): the swap tier, which carried the flight past the 8 GB limit; v10: 4096 again after v9's 3072
+    'x-plane-12': (10, ['env.MADEIRA_EC_HOOK_TRACE = 0', 'gl-backend = zink', 'env.MADEIRA_KMT_ADAPTER = 1',   # v2: the KMT LUID for Vulkan
+                   'env.MADEIRA_GUEST_LOG = all',
+                       'env.MADEIRA_GUEST_LOG_LIMIT = 1500', 'vulkan = kosmickrisp',
+                       'swap-mb = 4096', 'swap-mode = 2', 'swap-min-mb = 1',
+                       'env.MADEIRA_KK_OPAQUE_FD = 1',
+                       'env.MADEIRA_ZINK_VULKAN = kosmickrisp',
+                       # v4 (build 673): the two Chromium lines of the owner's test and KosmicKrisp's SNORM blending
+                       'env.MADEIRA_SC_PA_POOLS = 2', 'env.MADEIRA_CEF_POOL_IMAGES = x-plane.exe,cefclient.exe',
+                       'env.MADEIRA_KK_SNORM_BLEND = 1',
+                       # v6 (the owner's test on 674): stores to the multisampled HDR image left out
+                       'env.MADEIRA_KK_MS_STORE_DROP = 1',
+                       # v5 (the owner's test on 673): the owner's own GL lines and NOCOPY, which Reset to Recommended had dropped
+                       'env.MESA_GL_VERSION_OVERRIDE = 4.6', 'env.MESA_GLSL_VERSION_OVERRIDE = 460', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1',
+                       'xplane-graphics = lowest'],
+        [(0, 1000000000), (632, 1000000000), (668, 1000000000), (598, 1000000000), (598, 1000000000), (668, 1000000000),
+         (0, 1000000000), (0, 1000000000), (0, 1000000000),
+         (669, 1000000000), (669, 1000000000), (671, 1000000000), (671, 1000000000), (673, 1000000000), (675, 1000000000),
+         (652, 1000000000), (652, 1000000000), (576, 1000000000), (701, 1000000000)],
+        {'steamAppIDs': [2014780], 'steamFolders': ['x-plane 12'], 'programs': [{'name': 'x-plane.exe'}]}),
+}
+for _id, (_ver, _lines, _builds, _match) in NEW668.items():
+    _p = presets[_id]
+    assert _p['version'] == _ver and _p['lines'][2:] == _lines and _p['line_builds'][2:] == _builds and _p['small'] == [], (_id, _p)
+    assert _p['match'] == _match and 'minBuild' not in next(r for r in recs['rules'] if r['id'] == _id), (_id, _p['match'])
+    del presets[_id]
+    recs['rules'] = [r for r in recs['rules'] if r['id'] != _id]
+for _id, (_ver, _add) in ROUND660.items():
+    _p = presets[_id]
+    _r = next(r for r in recs['rules'] if r['id'] == _id)
+    assert _p['version'] == _ver and _r['version'] == _ver, (_id, _p['version'])
+    for _line, _lo, _hi in _add:
+        _at = [i for i, (l, b) in enumerate(zip(_p['lines'], _p['line_builds'])) if l == _line and b == (_lo, _hi)]
+        assert len(_at) == 1, (_id, _line)
+        del _p['lines'][_at[0]], _p['line_builds'][_at[0]]
+        _ri = [i for i, c in enumerate(_r['config']) if _tup(c) == (_line, _lo, _hi)]
+        assert len(_ri) == 1
+        del _r['config'][_ri[0]]
+    _p['version'] = _r['version'] = _ver - 1
+# Round 660 (M025): Project Zomboid v4, the 3000-line mirror and the memory-order experiment; taken back to v3 for the pins below.
+_pz = presets['project-zomboid']
+_pz_r = next(r for r in recs['rules'] if r['id'] == 'project-zomboid')
+assert _pz['version'] == 4 and _pz['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env._JAVA_OPTIONS = -XX:-UseZGC', 'env.MADEIRA_GUEST_LOG = all',
+                                                    'env.MADEIRA_GUEST_LOG_LIMIT = 3000', 'env.FEX_VECTORTSOENABLED = 1', 'env.FEX_MEMCPYSETTSOENABLED = 1'], _pz
+assert _pz['line_builds'][-3:] == [(598, 1000000000), (0, 1000000000), (619, 1000000000)], _pz['line_builds']
+del _pz['lines'][-2:], _pz['line_builds'][-2:], _pz_r['config'][-2:]
+_pz['lines'][-1] = 'env.MADEIRA_GUEST_LOG_LIMIT = 800'
+_pz_r['config'][-1] = {'line': 'env.MADEIRA_GUEST_LOG_LIMIT = 800', 'minBuild': 598}
+_pz['version'] = _pz_r['version'] = 3
+# Round 660 (M043): Dark Souls III v4, the blanket BC clamp beside the pressure clamp on devices under 10 GB; taken out so NIGHT reads v3.
+_d3 = presets['dark-souls-iii']
+_d3_r = next(r for r in recs['rules'] if r['id'] == 'dark-souls-iii')
+assert _d3['version'] == 4 and _d3['small'] == ['env.MADEIRA_MIP_CLAMP_AUTO = 1', 'dxmt = d3d11.mipClampBC=1'], _d3
+assert _d3['small_builds'] == [(625, 1000000000), (625, 1000000000)]   # 625 as the pressure clamp: the harness's build 602 sees neither
+del _d3['small'][1], _d3['small_builds'][1], _d3_r['smallRAMConfig'][1]
+_d3['version'] = _d3_r['version'] = 3
+# Round 660 (M022, M073; owner decision 2026-11-15, M142): Football Manager 27 v4 and Hitman: Blood Money v2 add the emulator experiment
+# env.FEX_MULTIBLOCK = 0 (630), FM27 also the fault dump (598), at the end of the list; taken back so the pins below read v3 and v1.
+for _id, _ver, _new in (('football-manager-27', 4, [('env.FEX_MULTIBLOCK = 0', 630), ('env.MADEIRA_X86_FAULT_DUMP = 1', 598)]),
+                        ('hitman-blood-money', 2, [('env.FEX_MULTIBLOCK = 0', 630)])):
+    _p = presets[_id]
+    _r = next(r for r in recs['rules'] if r['id'] == _id)
+    assert _p['version'] == _ver and _r['version'] == _ver, (_id, _p['version'])
+    assert _r['config'][-len(_new):] == [{'line': l, 'minBuild': b} for l, b in _new], (_id, _r['config'][-3:])
+    assert _p['lines'][-len(_new):] == [l for l, _ in _new] and _p['line_builds'][-len(_new):] == [(b, 1000000000) for _, b in _new], (_id, _p)
+    del _p['lines'][-len(_new):], _p['line_builds'][-len(_new):], _r['config'][-len(_new):]
+    _p['version'] = _r['version'] = _ver - 1
+for _id, (_ver, _add, _lim) in NIGHT.items():
+    _p = presets[_id]
+    _r = next(r for r in recs['rules'] if r['id'] == _id)
+    assert _p['version'] == _ver and _r['version'] == _ver, (_id, _p['version'])
+    for _line, _lo, _hi in _add:
+        _at = [i for i, (l, b) in enumerate(zip(_p['lines'], _p['line_builds'])) if l == _line and b == (_lo, _hi)]
+        assert len(_at) == 1, (_id, _line)
+        del _p['lines'][_at[0]], _p['line_builds'][_at[0]]
+        _ri = [i for i, c in enumerate(_r['config']) if _tup(c) == (_line, _lo, _hi)]
+        assert len(_ri) == 1
+        del _r['config'][_ri[0]]
+    for _line, _lo in _lim:
+        _at = [i for i, (l, b) in enumerate(zip(_p['lines'], _p['line_builds'])) if l == _line and b == (_lo, 651)]
+        assert len(_at) == 1, (_id, _line)
+        _p['line_builds'][_at[0]] = (_lo, 10 ** 9)
+        _ri = [i for i, c in enumerate(_r['config']) if isinstance(c, dict) and _tup(c) == (_line, _lo, 651)]
+        assert len(_ri) == 1
+        del _r['config'][_ri[0]]['maxBuild']
+    _p['version'] = _r['version'] = _ver - 1
+# Dark Souls III v3: a smallRAMConfig (devices under 10 GB) that the row did not have
+_ds3 = presets['dark-souls-iii']
+_ds3_r = next(r for r in recs['rules'] if r['id'] == 'dark-souls-iii')
+assert _ds3['small'] == ['env.MADEIRA_MIP_CLAMP_AUTO = 1'] and _ds3['small_builds'] == [(625, 1000000000)]
+_ds3['small'], _ds3['small_builds'] = [], []   # the version was taken back by NIGHT above
+del _ds3_r['smallRAMConfig']
+# Oxygen Not Included v2: the clamp line moved from smallRAMConfig into config, for every device (it acts only within 1536 MB of the limit; Send Log 445G5W)
+_oni = presets['oxygen-not-included']
+_oni_r = next(r for r in recs['rules'] if r['id'] == 'oxygen-not-included')
+assert _oni['version'] == 2 and _oni['small'] == [] and _oni['lines'][-1] == 'env.MADEIRA_MIP_CLAMP_AUTO = 1' and _oni['line_builds'][-1] == (625, 1000000000)
+del _oni['lines'][-1], _oni['line_builds'][-1], _oni_r['config'][-1]
+_oni['small'], _oni['small_builds'], _oni['version'] = ['env.MADEIRA_MIP_CLAMP_AUTO = 1'], [(625, 1000000000)], 1
+_oni_r['smallRAMConfig'], _oni_r['version'] = [{'line': 'env.MADEIRA_MIP_CLAMP_AUTO = 1', 'minBuild': 625}], 1
 
 # Red Dead Redemption 2 from Steam: the owner's list of 2026-10-09 (build 463), line for line,
 # plus the lines of build 466's test (version 2), build 467's (version 3), build 470's (version 4) and
@@ -292,12 +1104,13 @@ for _id in _tbs630_rows:
     _row = next(r for r in recs['rules'] if r['id'] == _id)
     assert [c for c in _row['config'] if isinstance(c, dict) and c.get('line') == tbs630] == [{'line': tbs630, 'minBuild': 579}], _id
     _cfg631 = [c for c in _row['config'] if c != {'line': 'low-graphics-tip = 1', 'minBuild': 622}]
-    _cfg631 = _cfg631[:len(_cfg631) - len(R631.get(_id, [])) - len(R634.get(_id, []))]   # round 631's lines (and build 634's) follow the tbs line
+    _cfg631 = _cfg631[:len(_cfg631) - len(R631.get(_id, [])) - len(R634.get(_id, []))
+                      - (len(R665) if _id in ('rdr2-steam', 'rdr2-other') else 0)]   # round 631's lines (and builds 634 and 665's) follow the tbs line
     assert _cfg631[-1] == {'line': tbs630, 'minBuild': 579}, _id
 assert sorted(r['id'] for r in recs['rules'] if any(isinstance(c, dict) and c.get('line') == tbs630 for c in r['config'])) == sorted(
     _tbs630_rows + ('dead-as-disco', 'football-manager-26', 'football-manager-27'))
 assert presets['rdr2-steam']['lines'][2:] == rdr2 + [tbs630], 'the RDR2 list differs from the owner\'s (plus the launcher\'s tbs, round 630)'
-assert presets['rdr2-steam']['version'] == 15, presets['rdr2-steam']['version']   # 11 (2026-10-21): env.MADEIRA_FEX_AVX = 0; 12: 30 FPS + tip (build 622); 13: tbs (round 630); 14: round 631 (R631); 15: build 634 (R634)
+assert presets['rdr2-steam']['version'] == 16, presets['rdr2-steam']['version']   # 16: build 665 (R665); 11 (2026-10-21): env.MADEIRA_FEX_AVX = 0; 12: 30 FPS + tip (build 622); 13: tbs (round 630); 14: round 631 (R631); 15: build 634 (R634)
 assert presets['rdr2-steam']['switches'] == ('avx: false, nvidia: false, wineVCRT: false, fastSync: true, '
                                              'semaphoreFastPath: false, fpsMode: 3, resolution: GameRecommendation.screen720, display: "fit"'), presets['rdr2-steam']['switches']
 assert 'static let screen720 = "screen@720"' in lists_src and 'resolution == Self.screen720 ? "this screen\'s shape at 720 lines" : resolution' in lists_src
@@ -323,7 +1136,7 @@ assert rdr2_other['lines'][2:] == (
     + _rdr2_other_base[_wdo_idx + 1:]
     + ['env.MADEIRA_EC_HOOK_TRACE = 0', tbs630]
 ), rdr2_other['lines']
-assert rdr2_other['version'] == 6 and rdr2_other['switches'] == presets['rdr2-steam']['switches'], rdr2_other   # 6: build 634 (R634)
+assert rdr2_other['version'] == 7 and rdr2_other['switches'] == presets['rdr2-steam']['switches'], rdr2_other   # 6: build 634 (R634); 7: build 665 (R665)
 assert 'env.MADEIRA_EC_HOOK_TRACE = 0' in presets['gta5e-other']['lines']
 # Every other game (owner's decision, 2026-10-12): the ec-hook reporter off, nothing else, no switches.
 standard = presets['standard']
@@ -489,8 +1302,8 @@ assert not any(line.startswith('env.MADEIRA_SRV_FGETPATH')
                for p in presets.values() if p not in (hzd, hfw, rca, sm2) for line in p['lines']), \
     'the build 494 fgetpath switch is the two Horizon games\', Rift Apart\'s and Spider-Man 2\'s only'
 assert not any(line.startswith('quiet-log')
-               for p in presets.values() if p not in (hzd, hfw, rca, mm, smr, sm2, mcd2) for line in p['lines']), \
-    'quiet-log is the two Horizon games\', Rift Apart\'s, the three Spider-Man games\' and Minecraft Dungeons II\'s only'
+               for p in presets.values() if p not in (hzd, hfw, rca, mm, smr, sm2, mcd2, presets['the-last-of-us-part-1']) for line in p['lines']), \
+    'quiet-log is the two Horizon games\', Rift Apart\'s, the three Spider-Man games\', Minecraft Dungeons II\'s and The Last of Us Part I\'s only'
 assert hzd['version'] == 18 and hzd['switches'] == 'avx: false, nvidia: false, wineVCRT: false, fastSync: true, fpsMode: 3, display: "fit"', hzd
 assert not any(line.startswith(('d3d12-wave-ops', 'd3d12-raw-typed-views', 'typed-uav-atomic', 'ignore-volatile-metadata',
                                  'env.FEX_MEMCPYSETTSOENABLED = 1', 'env.FEX_STRICTINPROCESSSPLITLOCKS'))
@@ -504,8 +1317,8 @@ assert _osu['line_builds'][-2:] == [(0, 1000000000), (619, 1000000000)], _osu['l
 assert not any(line.startswith('clear-rects')
                for p in presets.values() if p is not hzd for line in p['lines']), 'clear-rects is Horizon Zero Dawn\'s only'
 assert not any(line.startswith('pso-lazy-libs')
-               for p in presets.values() if p not in (hzd, hfw, rca, sm2) for line in p['lines']), \
-    'pso-lazy-libs is the two Horizon games\', Rift Apart\'s and Spider-Man 2\'s only'
+               for p in presets.values() if p not in (hzd, hfw, rca, sm2, presets['the-last-of-us-part-1']) for line in p['lines']), \
+    'pso-lazy-libs is the two Horizon games\', Rift Apart\'s, Spider-Man 2\'s and The Last of Us Part I\'s only'
 assert not any(line.startswith(('skin-check', 'skin-dump', 'fence-strict', 'vis-trace', 'readback-far', 'desc-guard', 'readback-swap',
                                  'static-cbv', 'env.FEX_VECTORTSOENABLED = 1'))
                for ident, p in presets.items() if ident != 'osu' for line in p['lines']), 'the build 482-491 experiments are in no list'   # osu!: round 625, below
@@ -566,8 +1379,13 @@ assert not any(line.startswith(('env.MADEIRA_JUMBO_HALF', 'env.MADEIRA_CAGE_RELE
                # round 626 (agent G1 S11): Cyberpunk 2077, the same 32/64 GB reserve experiment
                and not (p is presets['cyberpunk-2077'] and line == 'env.MADEIRA_JUMBO_HALF = 1')
                # round 630 (agent T1 S31, Q335M7): PEAK started from its own folder; auto-tune found and kept cage-release, "Runs good"
-               and not (p is presets['peak'] and line == 'env.MADEIRA_CAGE_RELEASE = 1')), \
-    'jumbo-half, cage-release, alias-release, LC_ALL, fence-early and va-pressure-gap are Rift Apart\'s and Spider-Man 2\'s only (LC_ALL: Dying Light\'s and Dead Island DE\'s too; jumbo-half: The Witcher 3\'s and Cyberpunk 2077\'s too; cage-release: PEAK\'s too)'
+               and not (p is presets['peak'] and line == 'env.MADEIRA_CAGE_RELEASE = 1')
+               # 2026-11-10 (build 650, the owner's start of 08:11): The Last of Us Part I ran out of Wine's band (an 8 MB thread stack)
+               # with the unclaimed cage holdback holding half of it
+               and not (p is presets['the-last-of-us-part-1'] and line in ('env.MADEIRA_CAGE_RELEASE = 1', 'env.MADEIRA_CAGE_RELEASE = 2'))
+               # build 666 (pull request #55, bogsen's tested Trackmania settings): alias-release in the JIT pool
+               and not (p is presets['trackmania'] and line == 'env.MADEIRA_ALIAS_RELEASE = 1')), \
+    'jumbo-half, cage-release, alias-release, LC_ALL, fence-early and va-pressure-gap are Rift Apart\'s and Spider-Man 2\'s only (LC_ALL: Dying Light\'s and Dead Island DE\'s too; jumbo-half: The Witcher 3\'s and Cyberpunk 2077\'s too; cage-release: PEAK\'s and The Last of Us Part I\'s too; alias-release: Trackmania\'s too)'
 # 2026-10-23 (owner: the list carries the latest Spider-Man settings, not running yet)
 # v3 (owner, 2026-10-28): pso-warm = 2 (the 621 stutter in a new area was pipelines built at their first draw; the owner found it
 # smooth with it), 30 FPS and the tip.
@@ -587,9 +1405,11 @@ assert sm2['version'] == 8 and sm2['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE =
                                                     'swap-mb = 2048', 'swap-mode = 2', 'swap-min-mb = 16'] and sm2['switches'] == 'avx: true, nvidia: true, wineVCRT: false, fastSync: true, fpsMode: 3, display: "fit"', sm2
 assert rca['version'] == 8 and rca['switches'] == ('avx: true, nvidia: true, wineVCRT: false, fastSync: true, fpsMode: 3, '
                                                    'display: "fit"'), rca
+# (The Last of Us Part I v21, build 656 only: view-census = 1, log only, names its R32G32B32 typed buffer views.)
 assert not any(line.startswith(('view-census', 'typed-view-align', 'typed-view-shadow'))
-               for p in presets.values() if p not in (hzd, got, hfw) for line in p['lines']), \
-    'the typed-view fix is HZD\'s, GoT\'s and HFW\'s only'
+               for p in presets.values() if p not in (hzd, got, hfw) for line in p['lines']
+               if not (p is presets['the-last-of-us-part-1'] and line == 'view-census = 1')), \
+    'the typed-view fix is HZD\'s, GoT\'s and HFW\'s only (TLOU: the census line alone)'
 # Crysis Remastered, version 1 (build 528, 2026-10-13 22:08, the owner: it ran perfectly): the standard
 # list's line with every switch off, at Fit.
 crysis = presets['crysis-remastered']
@@ -709,7 +1529,7 @@ assert presets['messiah']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env
 assert presets['animal-well']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_OPTIN_DLLS = xpsprint', 'present-lum = 1'] and presets['animal-well']['version'] == 2, presets['animal-well']
 # v2 (round 624, agent E1, GBQRKH): the Epic build's program is 451.9 MiB, 3.7 MiB more than v1's 448 MB window; 512 MB holds both programs.
 assert presets['hogwarts-legacy']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 512'] and presets['hogwarts-legacy']['version'] == 2, presets['hogwarts-legacy']
-assert presets['metal-gear-solid-v']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 176'] and presets['metal-gear-solid-v']['version'] == 1, presets['metal-gear-solid-v']
+assert presets['metal-gear-solid-v']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 176', 'env.MADEIRA_WIN64_FRESH = 1'] and presets['metal-gear-solid-v']['version'] == 2, presets['metal-gear-solid-v']   # round 668 (G3 S10): v2 adds the rebuilt 64-bit set (the [wintrust] lines)
 assert presets['stellar-blade-demo']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 320', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1'] and presets['stellar-blade-demo']['version'] == 2, presets['stellar-blade-demo']
 assert presets['star-wars-galactic-racer']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'exe-window-mb = 496', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1'] and presets['star-wars-galactic-racer']['version'] == 2, presets['star-wars-galactic-racer']
 assert presets['denshattack']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_VCRT_ARM64_KEY = 1'] and presets['denshattack']['version'] == 1, presets['denshattack']
@@ -736,6 +1556,12 @@ _r620['slay-the-spire-2'] = _r620['slay-the-spire-2'] + ['env.MADEIRA_X64_IMAGE_
 # Round 624 (agent E1 S9, Far Cry 3's updater): v2 logs the failed registry requests (MADEIRA_REG_TRACE, build 624). Marvel Cosmic Invasion v2
 # (Discord W6): the program match no longer needs a Steam copy (the ParisEngine.dll check beside it stays); its lines are unchanged.
 _r620['far-cry-3'] = _r620['far-cry-3'] + ['env.MADEIRA_REG_TRACE = 1']
+# Build 652: v3 shows DXMT's DXGI an AMD adapter (the clear-value assumption), splits the pool with its retry, plays the plain 10 ms audio beat, and
+# turns on the four Ubisoft Connect switches of build 652 the game was played with.
+_r620['far-cry-3'] = _r620['far-cry-3'] + ['dxmt = dxgi.customVendorId=1002;dxgi.customDeviceId=7340', 'pool-split = 1', 'pool-split-retry = 1',
+                                           'env.MADEIRA_AUDIO_LEAD_MS = 0', 'env.MADEIRA_POOL_CODE_FOREGROUND = 1', 'env.MADEIRA_SLEEP_KERNEL_APC = 1',
+                                           'env.MADEIRA_WOA_RECHECK = 1', 'env.MADEIRA_KILL_REAP = 1', 'env.MADEIRA_SELF_WRITE = 1',
+                                           'env.MADEIRA_FEX_SPLIT_LOCK = 1']
 # Round 624 (agent E2, S2b: BMVD7C): v3 serves Godot 4.5's composition swap chain on the game's window (build 624).
 _r620['slay-the-spire-2'] = _r620['slay-the-spire-2'] + ['env.MADEIRA_DXGI_SRC = 1', 'env.MADEIRA_DXGI_COMPOSITION = 1', 'env.MADEIRA_OPTIN_DLLS = dcomp']
 # Round 625 (agent L4 S1-a: ZXCXT5, BMVD7C): v4 switches the .NET runtime's write-xor-execute code memory off (the fail-fast at its write
@@ -744,12 +1570,17 @@ _r620['slay-the-spire-2'] = _r620['slay-the-spire-2'] + ['env.DOTNET_EnableWrite
 # 2026-11-01 (58D8SD build 626, 1R1NCG build 625): v5 gives the game its own keyed event (RtlRunOnceComplete, Control's line) from build 624,
 # the build whose list policy takes the key.
 _r620['slay-the-spire-2'] = _r620['slay-the-spire-2'] + ['env.MADEIRA_KEYED_EVENT_PER_PROCESS = 1']
-_r620_v = {'slay-the-spire-2': 5, 'far-cry-3': 2, 'marvel-cosmic-invasion': 2}
+# Round 668 (T1 S2, G2 S9; PE74HK, D6J99X): v4 lets UplayService's pending poll deliver its completions, frees 8 MB of call-ret region
+# per 64-bit thread and gives an ended program's emulator views back.
+_r620['far-cry-3'] = _r620['far-cry-3'] + ['env.MADEIRA_OVERLAPPED_SYSTEM_APC = 1', 'env.MADEIRA_FEX_CALLRET_RESERVE_KB = 64',
+                                           'env.MADEIRA_FEX_ARENA_REAP = 1']
+_r620_v = {'slay-the-spire-2': 5, 'far-cry-3': 4, 'marvel-cosmic-invasion': 2}
 for _id, _lines in _r620.items():
     assert presets[_id]['version'] == _r620_v.get(_id, 1) and presets[_id]['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0'] + _lines, (_id, presets[_id])
 assert presets['slay-the-spire-2']['line_builds'][-7:] == [(576, 1000000000), (624, 1000000000), (624, 1000000000), (624, 1000000000),
                                                           (576, 1000000000), (608, 1000000000), (624, 1000000000)], presets['slay-the-spire-2']['line_builds']
-assert presets['far-cry-3']['line_builds'][-1] == (624, 1000000000), presets['far-cry-3']['line_builds']
+assert presets['far-cry-3']['line_builds'][-14:] == [(624, 1000000000), (577, 1000000000), (0, 1000000000), (598, 1000000000)] + [(652, 1000000000)] * 7 + [(666, 1000000000), (631, 1000000000), (668, 1000000000)], \
+    presets['far-cry-3']['line_builds']
 for _id, _line in (('forza-horizon-4', 'env.MADEIRA_OPTIN_DLLS = dxva2,gamingtcui'), ('big-walk', 'env.MADEIRA_REAL_SUSPEND = 1'),
                    ('ball-x-pit', 'env.MADEIRA_REAL_SUSPEND = 1')):
     _i = presets[_id]['lines'].index(_line)
@@ -817,7 +1648,7 @@ _re2 = next(r for r in recs['rules'] if r['id'] == 'resident-evil-2')
 assert {'line': 'env.MADEIRA_WG_64BIT = 1', 'minBuild': 580} in _re2['config'] and {'line': 'env.MADEIRA_OPTIN_DLLS = mfasfsrcsnk,wmvdecod,wmadmod', 'minBuild': 580} in _re2['config'], _re2['config']
 # Resident Evil 7 biohazard: the same failure chain (log 5MXS1S, build 576), the same two lines; only these two games list them
 assert presets['resident-evil-7']['lines'][2:] == presets['resident-evil-2']['lines'][2:] and presets['resident-evil-7']['version'] == 1, presets['resident-evil-7']
-assert [r['id'] for r in recs['rules'] if any(n in json.dumps(r['config']) for n in ('mfasfsrcsnk', 'wmvdecod', 'wmadmod', 'MADEIRA_WG_64BIT'))] == ['resident-evil-2', 'resident-evil-7', 'fallout-4', 'skyrim-special-edition', 'resident-evil-3', 'fallout-4-other', 'skyrim-special-edition-other', 'hollow-knight-silksong', 'hollow-knight']  # Silksong, Hollow Knight: round 626 V (their video lines, minBuild 626); Fallout 4 v2 (round 624): wmadmod alone, its xWMA voices and music (0PT2YV vs WRSNC8); Skyrim SE: wmadmod alone, its xWMA voice lines (2026-10-24); Resident Evil 3: RE2's lines (round 620)
+assert [r['id'] for r in recs['rules'] if any(n in json.dumps(r['config']) for n in ('mfasfsrcsnk', 'wmvdecod', 'wmadmod', 'MADEIRA_WG_64BIT'))] == ['resident-evil-2', 'resident-evil-7', 'fallout-4', 'skyrim-special-edition', 'resident-evil-3', 'fallout-4-other', 'skyrim-special-edition-other', 'cult-of-the-lamb', 'hollow-knight-silksong', 'hollow-knight']  # Cult of the Lamb: round 668 (K1 S1); Silksong, Hollow Knight: round 626 V (their video lines, minBuild 626); Fallout 4 v2 (round 624): wmadmod alone, its xWMA voices and music (0PT2YV vs WRSNC8); Skyrim SE: wmadmod alone, its xWMA voice lines (2026-10-24); Resident Evil 3: RE2's lines (round 620)
 # Build 580 list (2026-10-22, the tur580 log wave; docs/DURUM.md section 2): lists for games that fail today, each line from a log. Every
 # line that names a key a download may set only from build 580 (FEX_X87REDUCEDPRECISION, MADEIRA_TLS_CLEAR_OWN_PROCESS, MADEIRA_VDCFG_PATH:
 # build 579's policy does not know them and would reject the whole download) carries minBuild 580.
@@ -932,7 +1763,7 @@ assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_FILE_TRACE' in json.dum
 for _id, _line in (('mudrunner', 'env.MADEIRA_D3D9_X64 = dxmt'), ('indivisible', 'env.MADEIRA_D3D9_X64 = dxmt'), ('sekiro-shadows-die-twice', 'env.MADEIRA_NLS_EXTRA = 1')):
     assert presets[_id]['lines'][2:] == [_std, _line] and presets[_id]['version'] == 1 and presets[_id]['switches'] == '', (_id, presets[_id])
     assert {'line': _line, 'minBuild': 598} in _cfg(_id), _id
-assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_D3D9_X64' in json.dumps(r['config'])) == ['a-hat-in-time', 'counter-strike-source', 'darksiders-ii-deathinitive', 'dont-starve-together', 'indivisible', 'mudrunner', 'no-more-room-in-hell', 'outlast', 'pico-park'], 'only Darksiders II, MudRunner, Indivisible, Counter-Strike: Source (round 2026-10-24), PICO PARK, Don\'t Starve Together, A Hat in Time (round 602) and No More Room in Hell, Outlast (round 624) carry the 64-bit D3D9 line'
+assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_D3D9_X64' in json.dumps(r['config'])) == ['a-hat-in-time', 'counter-strike-source', 'darksiders-ii-deathinitive', 'dont-starve-together', 'far-cry-4', 'indivisible', 'mudrunner', 'no-more-room-in-hell', 'outlast', 'pico-park'], 'only Darksiders II, MudRunner, Indivisible, Counter-Strike: Source (round 2026-10-24), PICO PARK, Don\'t Starve Together, A Hat in Time (round 602), No More Room in Hell, Outlast (round 624) and Far Cry 4 (build 652) carry the 64-bit D3D9 line'
 assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_NLS_EXTRA' in json.dumps(r['config'])) == ['sekiro-shadows-die-twice', 'sword-and-fairy-3'], 'only Sword and Fairy 3 and Sekiro carry the extra code pages'
 assert presets['counter-strike-source']['lines'][2:] == [_std, 'env.MADEIRA_D3D9_X64 = dxmt', 'env.MADEIRA_DIRCACHE = 1'] and {'line': 'env.MADEIRA_D3D9_X64 = dxmt', 'minBuild': 598} in _cfg('counter-strike-source') and presets['counter-strike-source']['version'] == 2
 # build 632 (ajan63, Wine fork commit 11f6aa3a9): the two Source-engine rows turn the opt-in directory listing cache on, from build 632 only; lists may set the key to 0 or 1.
@@ -964,7 +1795,7 @@ for _id in ('nfs-most-wanted', 'nfs-underground-2'):
 for _id in ('chuchel', 'botanicula'):
     assert presets[_id]['lines'][2:] == [_std, 'env.MADEIRA_X86_FAULT_DUMP = 1'] and presets[_id]['version'] == 1 and presets[_id]['switches'] == '', (_id, presets[_id])
     assert {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 598} in _cfg(_id), _id
-assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_X86_FAULT_DUMP' in json.dumps(r['config'])) == ['aliens-colonial-marines', 'bioshock', 'botanicula', 'chuchel', 'crosscode', 'doki-doki-literature-club', 'fallout-3', 'hitman-blood-money', 'hotline-miami', 'mafia-2', 'nfs-most-wanted', 'nfs-underground-2', 'osu', 'overlord-ii', 'resident-evil-5', 'stalker-xray-engine', 'tales-of-zestiria', 'ubisoft-connect', 'unreal-gold', 'vampire-bloodlines']   # round 624: six diagnostic lists; round 630: Vampire: Bloodlines (O3 S10)
+assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_X86_FAULT_DUMP' in json.dumps(r['config'])) == ['aliens-colonial-marines', 'bioshock', 'botanicula', 'chuchel', 'crosscode', 'doki-doki-literature-club', 'fallout-3', 'grand-theft-auto-iii', 'hitman-blood-money', 'hotline-miami', 'mafia-2', 'nfs-most-wanted', 'nfs-underground-2', 'osu', 'overlord-ii', 'resident-evil-5', 'stalker-xray-engine', 'tales-of-zestiria', 'ubisoft-connect', 'unreal-gold', 'vampire-bloodlines']   # round 624: six diagnostic lists; round 630: Vampire: Bloodlines (O3 S10)
 assert presets['wrc-9']['lines'][2:] == [_std, 'env.MADEIRA_D3D11_SRC = 1', 'env.DXMT_QUERY_TS_WATCHDOG = 1'] and presets['wrc-9']['version'] == 1 \
     and presets['wrc-9']['line_builds'][-2:] == [(624, 1000000000), (624, 1000000000)], presets['wrc-9']   # agent D2 S11 (JDJ8KE): the timestamp watchdog
 for _id, _mb in (('fallout-4-other', 614), ('skyrim-special-edition-other', 598)):   # round 624: the voice line for a copy outside Steam (no launcher swap)
@@ -1003,6 +1834,10 @@ for _id in _d8:
     if _id == 'hotline-miami':   # round 630 (A2 S15): version 2 adds the 32-bit fault report after the d3d8to9 line
         assert _r['config'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_D3D8 = d3d9', 'minBuild': 602},
                                     {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 624}] and _r['version'] == 2 and 'minBuild' not in _r, _id
+        continue
+    if _id == 'grand-theft-auto-iii':   # round 668 (R1 S1; RFRCPV): version 2 adds the 32-bit fault report too
+        assert _r['config'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_D3D8 = d3d9', 'minBuild': 602},
+                                    {'line': 'env.MADEIRA_X86_FAULT_DUMP = 1', 'minBuild': 598}] and _r['version'] == 2 and 'minBuild' not in _r, _id
         continue
     assert _r['config'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', {'line': 'env.MADEIRA_D3D8 = d3d9', 'minBuild': 602}] and _r['version'] == 1 and 'minBuild' not in _r, _id
 assert not [r['id'] for r in recs['rules'] if 'MADEIRA_DDRAW' in json.dumps(r['config'])], 'no list sets cnc-ddraw yet (no log shows a 2D DirectDraw game that fails)'
@@ -1223,6 +2058,8 @@ MATCH = {
     'slay-the-spire-2': {'steamAppIDs': [2868840], 'steamFolders': ['slay the spire 2'], 'programs': [{'name': 'slaythespire2.exe'}]},
     'resident-evil-3': {'steamAppIDs': [952060], 'programs': [{'name': 're3.exe', 'beside': 're_chunk_000.pak'}]},
     'marvel-cosmic-invasion': {'steamAppIDs': [2753970], 'steamFolders': ['marvel cosmic invasion'], 'programs': [{'name': 'game.exe', 'beside': 'ParisEngine.dll'}]},
+    'vampire-crawlers': {'steamAppIDs': [3265700, 4329470], 'steamFolders': ['vampire crawlers'], 'programs': [{'name': 'vampire crawlers.exe'}]},   # build 666 (#25)
+    'fumes': {'steamAppIDs': [1920430, 2255190], 'steamFolders': ['fumes'], 'programs': [{'name': 'fumes.exe'}]},   # build 666 (#25)
     'haste': {'steamAppIDs': [1796470], 'steamFolders': ['haste'], 'programs': [{'name': 'haste.exe'}]},
     'big-walk': {'steamAppIDs': [1478500], 'steamFolders': ['big walk'], 'programs': [{'name': 'big walk.exe'}]},
     'ball-x-pit': {'steamAppIDs': [2062430]},
@@ -1254,7 +2091,7 @@ MATCH = {
     'unreal-gold': {'steamAppIDs': [13250], 'steamFolders': ['unreal gold'], 'programs': [{'name': 'unreal.exe'}]},
     'repo': {'steamAppIDs': [3241660], 'steamFolders': ['repo'], 'programs': [{'name': 'repo.exe'}]},
     'osu': {'programs': [{'name': 'osu!.exe'}]},
-    'outlast': {'steamAppIDs': [238320], 'steamFolders': ['outlast'], 'programs': [{'name': 'outlastlauncher.exe'}, {'name': 'olgame.exe'}]},
+    'outlast': {'steamAppIDs': [238320], 'steamFolders': ['outlast'], 'programs': [{'name': 'outlastlauncher.exe'}, {'name': 'olgame.exe'}, {'name': 'outlast-drmfree.exe'}]},   # v2 round 677 (96QZED)
     'satisfactory': {'steamAppIDs': [526870], 'steamFolders': ['satisfactory'], 'programs': [{'name': 'factorygamesteam.exe'}, {'name': 'factorygameegs.exe'}]},
     'the-witcher-3': {'steamAppIDs': [292030], 'steamFolders': ['the witcher 3', 'the witcher 3 wild hunt'], 'programs': [{'name': 'witcher3.exe'}]},
     'yakuza-6-the-song-of-life': {'steamAppIDs': [1388590], 'steamFolders': ['yakuza 6 - the song of life'], 'programs': [{'name': 'yakuza6.exe'}]},
@@ -1355,6 +2192,9 @@ MATCH = {
     'the-last-of-us-part-1': {'steamAppIDs': [1888930], 'steamFolders': ['the last of us part i'],
                               'programs': [{'name': 'tlou-i.exe'}, {'name': 'tlou-i-l.exe'},
                                            {'name': 'launcher.exe', 'beside': 'tlou-i.exe'}]},   # round 634 (24TC8Y, W5M7YN, S0M36P, 8GRXB9, the four of 633)
+    'slime-rancher-2': {'steamAppIDs': [1657630], 'steamFolders': ['slime rancher 2'], 'programs': [{'name': 'slimerancher2.exe'}]},
+    'far-cry-4': {'steamAppIDs': [298110], 'steamFolders': ['far cry 4'], 'programs': [{'name': 'farcry4.exe', 'steam': True}]},   # build 652
+    'trackmania': {'steamAppIDs': [2225070], 'steamFolders': ['trackmania'], 'programs': [{'name': 'trackmania.exe', 'steam': True}]},   # build 666
 }
 # Round 632 (the Steam CEG fix of build 632, upstream Madeira #519 and the recipes that ride on it; agent ajan68). Every new line is for build 632 on or an
 # older key that is already allowed; the three new rules start with build 632, so no older build gets them (they keep the standard rule).
@@ -1372,15 +2212,100 @@ assert presets['dark-souls-remastered']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TR
 # Round 634 (The Last of Us Part I): the AVX switch the game needs to get as far as its own stop, and the two keyed diagnostics of build 634 (log only /
 # an experiment, ios_big_hint.h); the rule starts with build 634, so no older build gets the keys it does not read.
 _tlou = _rules632['the-last-of-us-part-1']
-assert _tlou['version'] == 1 and _tlou['minBuild'] == 634 and _tlou['switches'] == {'avx': True}, _tlou
-assert presets['the-last-of-us-part-1']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_JUMBO_CODE_DUMP = 1', 'env.MADEIRA_BIG_HINT_EXACT = 1'] \
-    and presets['the-last-of-us-part-1']['line_builds'][3:] == [(634, 1000000000), (634, 1000000000)], presets['the-last-of-us-part-1']
+# v2 (build 635, the owner's build-634 logs): the experiment's mode 2 from build 635 (the game's area base moved); build 634 keeps mode 1.
+# v3 (build 639, the owner's build-638 logs): the NVIDIA switch (the game refuses another vendor) and d3d12-device9 = 1 from build 639
+# (the game asks its 12_0 device for ID3D12Device9 and refuses every level without it).
+# v4 (build 640, the owner's build-639 logs): env.MADEIRA_NVAPI_DEVICE_ID = 2544 from build 640 (NVAPI's PCI device id as DXGI's).
+# v5 (build 641, the owner's build-640 log): env.MADEIRA_DIALOG_CODE_DUMP = 1 from build 641 (log only: the code that showed the box).
+# v6 (build 641, the exe read on 2026-11-07): d3d12-binding-tier = 3 and d3d12-typed-uav-load = 1 from build 641 (the game requires both).
+# v7 (build 643, the owner's build-642 logs): d3d12-pipeline-library = 1 from build 643 (SHADER_CACHE then reports LIBRARY).
+# v8 (build 643, the owner's build-643 logs of 12:13 and 12:17): d3d12-pso-cached-blob = 1 and heap-backing = 0 (both proven by hand).
+# v9 (build 645): a note only (build 644 ended the game at its start; 645 fixes that).
+# v10 (build 646, the owner's build-645 logs of 18:09): dxil-target-latest = 1 and pso-placeholder = 1 (a pixel shader the converter refused, code 7).
+# v11 (build 646, the owner's build-645 log of 18:21: pso-placeholder by hand, main menu, picture wrong): msc-unbounded-retry = 1 from
+#     build 646 (two compute shaders refused with code 4 on table ranges "t1-unbounded" / "t10-unbounded").
+# v12 (build 646, the owner's build-645 log of 18:37: the game started loading the world and asked for slot 32 of its 32 GB, "[big-hint] r644
+#     OUT OF ROOM"): env.MADEIRA_BIG_HINT_EXACT = 3 from build 646; mode 2 ends with build 645.
+# v13 (build 646, the owner's start of 19:59 with 256 MB slots: slot 128 was the end): mode 3 is 64 MB slots from build 646 (code), and the
+#     owner's own lines of that start from build 646: swap-mb = 8192, swap-mode = 2, swap-min-mb = 1, mempool-mb = 4096, vram-mb = 2304.
+# v14 (build 647, the owner's build-646 start of 2026-11-09 07:29: a GPU hang, then MeshRayCaster's result guards read 0xfefefefe):
+#     encoder-labels = 1 and dxil-dump of the ray-casting and transparency-resolve compute shaders from build 647 (log only).
+# v15 (the owner's build-647 start of 11:25: the hang is CS_ComputeVolProbeBufferWriteCache; the ray shaders came): dxil-dump names the
+#     volumetric probe shaders instead (log only).
+# v16 (build 648, the owner's starts of 13:15 and 13:39: the probe shaders' k-d tree walk never ends): dxil-loop-guard caps the loops
+#     of CS_ComputeVolProbeBufferWriteCache and CS_ComputeVolProbeBuffer (two hashes each) from build 648.
+# v17 (build 649, the owner's starts of 19:51 to 20:10 on 648: the hang gone, the ray-cast guards still wrong): the dxil-dump line ends with
+#     build 648; trace-buffer-size, trace-dispatch and trace-dispatch-cb-offset from build 649 (log only).
+# v18 (build 651, the owner's build-650 start of 2026-11-10 08:11: the ray-cast assertion gone, the first level loading, then "threadHandle != 0":
+#     no 8 MB gap for a thread stack while the unclaimed 8 GB cage holdback held half of Wine's band): env.MADEIRA_CAGE_RELEASE = 1 from build 650;
+#     trace-buffer-size ends with build 650; dxil-dump of the exposure shaders from build 650 (the menu's room far too bright; log only).
+# v19 (build 651, the owner's build-650 start of 09:05 with the line by hand: the host's allocator ran dry three seconds after the
+#     hand-over): env.MADEIRA_CAGE_RELEASE = 1 for build 650 only, = 2 (no holdback at all) from build 651; the ray-cast traces and the
+#     exposure dxil-dump end with build 650; trace-dispatch of CS_ExposureControl and CS_DoHistogramMerge (every 301st, 24 in all)
+#     from build 651 (log only: their GPU-only exposure state before they run).
+# v20 (build 652, the owner's build-651 start of 10:42: Ellie in the first scene, faces black, walls missing, killed at 8187 MB):
+#     heap-backing = 0 ends with build 651, heap-backing = 2 (buffer and render-target/depth heaps backed) from build 652; the exposure
+#     traces end with build 651 (the menu's exposure is the game's own fixed EV).
+# v21 (build 656, the owner's build-655 start of 2026-11-11 21:58: no deferred light, fixed in the code: typed buffer UAV clears):
+#     view-census = 1 for build 656 only (log only: the typed buffer views without a Metal texture-buffer format, R32G32B32).
+# v22 (the owner's six build-656 starts of 2026-11-12: the picture right; the warm start killed at 8144 MB with 104,502 Metal shader
+#     libraries, 2.8 GB, kept for ~126,500 pipelines): pso-lazy-libs = 1 and quiet-log = 1 from build 656; encoder-labels and the two
+#     code dumps end with build 656; ind-probe = 0 from build 657.
+# v23 (the owner's build-656 start of 2026-11-12 19:48 with pso-lazy-libs and quiet-log: no kill, peak 5746 MB; 11-16 fps in play):
+#     typed-view-unlocked = 1 from build 657 (25,000 to 100,000 typed buffer views a second, 0.9-1.7 s of waiting on the view lock
+#     per second). The swap lines stay (the file holds the game's own 5156 MB arena and its 992 MB upload buffer).
+#     env.MADEIRA_LOCK_ORPHAN = stamped from build 656 (the reaper released the layer's private-data lock while its owner lived).
+# v24 (the owner, 2026-11-14: "şu listeyi TLOU1 için sabitle"): from build 658 the list is exactly the owner's tested lines in his
+#     order (Lossless Scaling frame generation worked); env.MADEIRA_SWAP_HEAT = 1 from build 659 (its app allows the env name);
+#     every older line ends with build 657, so builds 634-657 keep v23's lines.
+assert _tlou['version'] == 25 and _tlou['minBuild'] == 634 and _tlou['switches'] == {'avx': True, 'nvidia': True, 'fpsMode': 3}, _tlou
+def _tlou_at(build):
+    return [l if isinstance(l, str) else l['line'] for l in _tlou['config']
+            if isinstance(l, str) or l.get('minBuild', 0) <= build <= l.get('maxBuild', 10**9)]
+_tlou_owner = ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_JUMBO_CODE_DUMP = 1', 'env.MADEIRA_BIG_HINT_EXACT = 3', 'd3d12-device9 = 1',
+               'env.MADEIRA_SWAP_HEAT = 1', 'replay-split = 1', 'env.MADEIRA_NVAPI_DEVICE_ID = 2544', 'env.MADEIRA_DIALOG_CODE_DUMP = 1',
+               'd3d12-binding-tier = 3', 'd3d12-typed-uav-load = 1', 'd3d12-pipeline-library = 1', 'd3d12-pso-cached-blob = 1',
+               'heap-backing = 2', 'dxil-target-latest = 1', 'pso-placeholder = 1', 'msc-unbounded-retry = 1', 'swap-mb = 2048', 'swap-mode = 2',
+               'swap-min-mb = 1', 'mempool-mb = 4096', 'vram-mb = 2304', 'pso-lazy-libs = 1', 'quiet-log = 1', 'encoder-labels = 1',
+               'dxil-loop-guard = 0ce675ed7672ae5c,f29c8ad0554fb5d1,04433266053a3aea,fab3cc183c227c6c', 'env.MADEIRA_CAGE_RELEASE = 2',
+               'view-census = 1', 'lossless-scaling = 1']
+assert _tlou_at(659)[2:] == _tlou_owner + ['low-graphics-tip = 1'], _tlou_at(659)
+assert _tlou_at(658)[2:] == [l for l in _tlou_owner if l != 'env.MADEIRA_SWAP_HEAT = 1'] + ['low-graphics-tip = 1'], _tlou_at(658)
+assert _tlou_at(657)[2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_BIG_HINT_EXACT = 3', 'd3d12-device9 = 1', 'env.MADEIRA_NVAPI_DEVICE_ID = 2544',
+                             'd3d12-binding-tier = 3', 'd3d12-typed-uav-load = 1', 'd3d12-pipeline-library = 1', 'd3d12-pso-cached-blob = 1',
+                             'heap-backing = 2', 'dxil-target-latest = 1', 'pso-placeholder = 1', 'msc-unbounded-retry = 1', 'swap-mb = 8192',
+                             'swap-mode = 2', 'swap-min-mb = 1', 'mempool-mb = 4096', 'vram-mb = 2304',
+                             'dxil-loop-guard = 0ce675ed7672ae5c,f29c8ad0554fb5d1,04433266053a3aea,fab3cc183c227c6c', 'env.MADEIRA_CAGE_RELEASE = 2',
+                             'pso-lazy-libs = 1', 'quiet-log = 1', 'ind-probe = 0', 'typed-view-unlocked = 1', 'env.MADEIRA_LOCK_ORPHAN = stamped',
+                             'low-graphics-tip = 1'], _tlou_at(657)
+# Slime Rancher 2 (2026-11-08, a tester's "Failed to load il2cpp" fixed with a wintypes.dll copy): Megabonk's two Unity IL2CPP lines.
+assert presets['slime-rancher-2']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_WINTYPES = 1', 'env.MADEIRA_WGI_HOST_PADS = 1'] \
+    and presets['slime-rancher-2']['version'] == 1 and presets['slime-rancher-2']['line_builds'][3:] == [(575, 1000000000), (0, 1000000000)], \
+    presets['slime-rancher-2']
+# Build 652 (Ubisoft Connect's games): Far Cry 4 starts with build 652, whose switches it needs (the DxDiag provider, the OpenGL extension list,
+# the hook zone, the code-buffer policy, the three Ubisoft Connect lines, the Xbox 360 controller identity and the plain audio beat), so no older build gets the rule; Ubisoft Connect v2 re-checks its
+# infinite waits on an address from build 635.
+_fc4 = _rules632['far-cry-4']
+assert _fc4['version'] == 1 and _fc4['minBuild'] == 652 and 'switches' not in _fc4, _fc4
+assert presets['far-cry-4']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X64_IMAGE_NOCOPY = 1', 'pool-split = 1', 'pool-split-retry = 1',
+                                             'env.MADEIRA_D3D9_X64 = dxmt', 'env.MADEIRA_OPTIN_DLLS = dxdiagn,ddraw', 'env.MADEIRA_GL_EMPTY_EXTENSIONS = 1',
+                                             'env.MADEIRA_X64_HOOK_ZONE = 1', 'env.MADEIRA_POOL_CODE_FOREGROUND = 1', 'env.MADEIRA_SLEEP_KERNEL_APC = 1',
+                                             'env.MADEIRA_WOA_RECHECK = 1', 'env.MADEIRA_KILL_REAP = 1', 'env.MADEIRA_SELF_WRITE = 1',
+                                             'env.MADEIRA_FEX_SPLIT_LOCK = 1', 'env.MADEIRA_PAD_MODE = xbox360',
+                                             'env.MADEIRA_AUDIO_LEAD_MS = 0'] \
+    and presets['far-cry-4']['line_builds'][2:] == [(0, 1000000000)] * 5 + [(652, 1000000000)] * 11, presets['far-cry-4']
+_uc = _rules632['ubisoft-connect']
+assert _uc['version'] == 2 and presets['ubisoft-connect']['lines'][2:] == ['env.MADEIRA_EC_HOOK_TRACE = 0', 'env.MADEIRA_X86_FAULT_DUMP = 1',
+                                                                           'env.MADEIRA_WOA_RECHECK = 1', 'env.MADEIRA_SELF_WRITE = 1',
+                                                                           'env.MADEIRA_FEX_SPLIT_LOCK = 1'] \
+    and presets['ubisoft-connect']['line_builds'][3:] == [(598, 1000000000)] + [(652, 1000000000)] * 3, presets['ubisoft-connect']
 assert 'MADEIRA_CONTROLS_XBOX_DEFAULT' not in json.dumps(recs) and 'IMAGE_LOW_ALIAS' not in json.dumps(recs), 'names the list policy does not know yet'
 for ident, p in presets.items():
     assert p['match'] == MATCH.get(ident), (ident, p['match'])
 assert presets['standard']['match'] is None and list(MATCH) == list(presets)[:-1]
 # The Swift that applies a match (GameRecommendationList.match, GameRecommendations.swift).
-match = block(lists_src, '    func match(windowsPath: String, steamAppID: Int?, fileExists: (String) -> Bool) -> GameRecommendation? {\n        let path',
+match = block(lists_src, '    func match(windowsPath: String, steamAppID: Int?, fileExists: (String) -> Bool,\n'
+                         '               programsIn: ((String) -> [String])? = nil) -> GameRecommendation? {\n        let path',
               '\n    }\n')
 assert 'guard last.hasSuffix(".exe") else {' in match and 'let installFolder = last == steamFolder ? steamFolder : nil' in match
 assert 'if let steamAppID, match.steamAppIDs.contains(steamAppID) { return true }' in match
@@ -1390,7 +2315,11 @@ assert 'for program in match.programs where program.name == last {' in match
 assert 'if let steam = program.steam, steam != inSteam { continue }' in match
 assert 'if let beside = program.beside, !fileExists(folder + "\\\\" + beside) { continue }' in match
 assert 'if let notBeside = program.notBeside, fileExists(folder + "\\\\" + notBeside) { continue }' in match
-assert match.index('return rules.first { rule in') < match.index('for rule in rules {'), 'Steam folders before programs'
+assert match.index('if let rec = rules.first(where: { rule in') < match.index('for rule in rules {'), 'Steam folders before programs'
+# Round 668 N110 (owner 2026-11-17): the programs-only rules on a library Steam start (the Swift checks in main below).
+assert 'guard steamAppID != nil || installFolder != nil, let programsIn else { return nil }' in match
+assert 'guard let match = rule.match, match.steamAppIDs.isEmpty, match.steamFolders.isEmpty else { continue }' in match
+assert 'for program in match.programs where program.steam != false {' in match
 
 # Where the app applies them.
 save = block(library, '    func save(_ entry: LibraryEntry) {', '\n    }\n')
@@ -1420,7 +2349,7 @@ assert 'guard mark != stamp(rec), mark.hasSuffix("#" + fileHash(text)) else { re
 assert '!(text + (ownLines ?? "")).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty' in due and 'setMark("", windowsPath)' in due
 # The standard list for every game but the Desktop, and later a game's own list over it as on first sight.
 fallback = block(apply_src, '    static func recommendation(windowsPath: String, steamAppID: Int?) -> GameRecommendation? {', '\n    }\n')
-assert 'if let rec = match(windowsPath: windowsPath, steamAppID: steamAppID, fileExists: driveFileExists) { return MCDRules.adding(to: rec) }' in fallback   # MCD: MCD's lines (check-mcd-rules.py)
+assert 'if let rec = match(windowsPath: windowsPath, steamAppID: steamAppID, fileExists: driveFileExists,\n                           programsIn: drivePrograms) { return MCDRules.adding(to: rec) }' in fallback   # MCD: MCD's lines (check-mcd-rules.py)
 assert 'return parts.count > 1 ? standard : nil' in fallback
 assert 'let fromStandard = mark.hasPrefix(standardID + "#") && rec.id != standardID' in due
 assert 'static let standardID = "standard"' in lists_src
@@ -1536,6 +2465,10 @@ check(RecommendationsStore.builtInFile()?.list(build: 601, origin: .builtIn).rul
       && RecommendationsStore.builtInFile()?.list(build: 602, origin: .builtIn).rules.contains { $0.recommendation.id == "the-adventures-of-elliot" } == true
       && RecommendationsStore.builtInFile()?.list(build: 601, origin: .builtIn).rules.count == @RULE_COUNT@ - 1,
       "the Elliot rule is dropped by build 601 and kept from 602")
+// Night round 2026-11-11 (T1, "[build] v0.1.634 (634.4)"): a re-signed copy's CFBundleVersion "634.4" reads as build 634, not "unknown".
+check(RecommendationsStore.buildNumber("634") == 634 && RecommendationsStore.buildNumber("634.4") == 634
+      && RecommendationsStore.buildNumber("x") == nil && RecommendationsStore.buildNumber("") == nil,
+      "CFBundleVersion 634 and 634.4 are build 634; text is no build")
 
 extension GameRecommendations {
     static func rule(_ id: String) -> GameRecommendation { all.first { $0.id == id }! }
@@ -1591,6 +2524,50 @@ check(id(legacy + #"\PlayGTAV.exe"#) == "none", "PlayGTAV.exe inside Steam with 
 check(id(gta + #"\PlayGTAV.exe"#, files: [gta + #"\GTA5_Enhanced.exe"#, gta + #"\GTA5.exe"#]) == "gta5e-steam",
       "GTA5_Enhanced.exe beside PlayGTAV.exe stays Enhanced, even with a GTA5.exe there")
 check(id(legacy + #"\_CommonRedist\vc_redist.x64.exe"#, 271590) == "none", "not Legacy's redistributables")
+// Round 668 N110 (owner 2026-11-17): a rule that names only programs (no App ID, no Steam folder) reaches a library Steam
+// start by one of its programs in the install folder; its Steam flag and beside files count; App IDs and folders come first.
+func idIn(_ folder: String, _ app: Int?, programs: [String], files: [String] = []) -> String {
+    let have = Set(files.map { $0.lowercased() })
+    return R.match(windowsPath: folder, steamAppID: app, fileExists: { have.contains($0.lowercased()) },
+                   programsIn: { $0.lowercased() == folder.lowercased() ? programs : [] })?.id ?? "none"
+}
+let outlast = steam + #"\Outlast 2"#
+check(idIn(outlast, 414700, programs: [outlast + #"\Binaries\Win64\Outlast2.exe"#]) == "outlast-2"
+      && idIn(outlast, nil, programs: [outlast + #"\OUTLAST2.EXE"#]) == "outlast-2",
+      "N110: a programs-only rule by its program in the Steam folder (by App ID, or by the folder under steamapps\\common)")
+check(id(outlast, 414700) == "none" && idIn(outlast, 414700, programs: []) == "none",
+      "N110: without the folder's programs (no scan, or none found) nothing, as before")
+check(idIn(#"C:\Games\Outlast 2"#, nil, programs: [#"C:\Games\Outlast 2\Outlast2.exe"#]) == "none",
+      "N110: a folder that is not a Steam start is not scanned")
+let fo4 = steam + #"\Fallout 4 Copy"#
+check(idIn(fo4, 999_999, programs: [fo4 + #"\Fallout4.exe"#]) == "none",
+      "N110: a program marked as the non-Steam copy's (fallout-4-other) is not taken for a Steam start")
+let nwjs = steam + #"\Some NW Game"#
+check(idIn(nwjs, 999_998, programs: [nwjs + #"\Game.exe"#], files: [nwjs + #"\nw.dll"#]) == "nwjs-game-exe"
+      && idIn(nwjs, 999_998, programs: [nwjs + #"\Game.exe"#]) == "none",
+      "N110: a program's beside file counts in the program's own folder")
+check(idIn(steam + #"\Other"#, 1, programs: [steam + #"\Other\enshrouded.exe"#]) == "none",
+      "N110: a rule with App IDs or Steam folders is not reached by its program in another game's folder")
+check(idIn(rdr2, 1_174_180, programs: [outlast + #"\Outlast2.exe"#]) == "rdr2-steam",
+      "N110: an App ID match comes before the programs")
+do {   // N110: drivePrograms reads the install folder in drive_c (four levels, not data or redistributable folders)
+    let folder = #"C:\Steam\steamapps\common\Outlast 2"#
+    let base = LibraryModel.drive.appendingPathComponent("Steam/steamapps/common/Outlast 2", isDirectory: true)
+    for rel in ["Binaries/Win64/Outlast2.exe", "OutlastLauncher.exe", "_CommonRedist/vcredist/vc_redist.x64.exe",
+                "Outlast2_Data/Plugins/helper.exe", "A/B/C/three.exe", "A/B/C/D/deep.exe", "readme.txt"] {
+        let url = base.appendingPathComponent(rel)
+        try! FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: url.path, contents: Data())
+    }
+    let found = Set(GameRecommendations.drivePrograms(folder).map { $0.lowercased() })
+    let want = Set([folder + #"\Binaries\Win64\Outlast2.exe"#, folder + #"\OutlastLauncher.exe"#, folder + #"\A\B\C\three.exe"#].map { $0.lowercased() })
+    check(found == want, "N110: drivePrograms finds the programs four levels deep and skips data and redistributable folders: \(found)")
+    check(GameRecommendations.drivePrograms(folder + #"\"#).count == 3, "N110: a trailing backslash names the same folder")
+    check(GameRecommendations.recommendation(windowsPath: folder, steamAppID: 414_700)?.id == "outlast-2",
+          "N110: a library start of the Steam copy gets the programs-only rule")
+    check(GameRecommendations.drivePrograms(#"C:\Steam\steamapps\common\Missing"#).isEmpty
+          && GameRecommendations.drivePrograms(#"D:\Games\Outlast 2"#).isEmpty, "N110: a missing folder, or one off C:, gives nothing")
+}
 // The device's RAM: GTA V Legacy's 3 GB RAM swap only under 12 GB; every other list the same everywhere.
 R.deviceRAMBytes = 11_695 << 20
 let onTwelve = R.all.map { $0.fileText }
@@ -1620,7 +2597,9 @@ check(R.gta5EnhancedOther.fileText.hasSuffix("env.MADEIRA_METAL_HUD_MAIN = 1\nen
       "an 8 GB phone: the same after the non-Steam Enhanced list (v6: + the Epic host start, v7: + the launcher's tbs, round 630)")
 check(zip(R.all, onTwelve).allSatisfy { $0.0.id == "gta5l-steam" || $0.0.id == "gta5l-other" || $0.0.id == "euro-truck-simulator-2"
                                         || $0.0.id == "gta5e-steam" || $0.0.id == "gta5e-other"
-                                        || $0.0.id == "metal-gear-solid-4-master-collection" || $0.0.id == "ghpc" || $0.0.fileText == $0.1 },
+                                        || $0.0.id == "metal-gear-solid-4-master-collection" || $0.0.id == "ghpc"
+                                        || $0.0.id == "kingdom-come-deliverance"   // round 714 (agent M1 S12): the 8 GB swap tier, lines from build 600
+                                        || $0.0.fileText == $0.1 },
       "every other list is the same on an 8 GB phone")
 R.deviceRAMBytes = 11_695 << 20
 check(id(other + #"\PlayGTAV.exe"#) == "none", "PlayGTAV.exe without GTA5_Enhanced.exe beside it")
@@ -1773,7 +2752,7 @@ check(id(steam + #"\Silent Hunter 3\sh3.exe"#) == "silent-hunter-3", "silent-hun
 check(id(#"D:\Games\Silent Hill 3\sh3.exe"#) == "none" && id(steam + #"\Lego Batman 2"#, 213330) == "none" && id(#"D:\Games\Copy\LEGOBatman2.exe"#) == "none"
       && id(steam + #"\Just Cause 2"#, 8190) == "none", "Silent Hill 3 outside Steam, LEGO Batman 2 and Just Cause 2 do not take these lists")
 check(id(steam + #"\Risk of Rain"#, 248820) == "none" && id(steam + #"\Stardew Valley Expanded"#) == "none", "the first Risk of Rain and a mod folder do not take these lists")
-check(id(steam + #"\Counter-Strike Global Offensive"#, 730) != "counter-strike-source" && id(steam + #"\Half-Life 2"#, 220) == "none", "Counter-Strike 2 and Half-Life 2 do not take Counter-Strike: Source's list")
+check(id(steam + #"\Counter-Strike Global Offensive"#, 730) != "counter-strike-source" && id(steam + #"\Half-Life 2"#, 220) == "half-life-2", "Counter-Strike 2 and Half-Life 2 do not take Counter-Strike: Source's list (Half-Life 2 has its own row, round 707)")
 check(id(steam + #"\Spintires"#, 263280) == "none" && id(steam + #"\Indivisible Soundtrack"#, 1094140) == "none"
       && id(steam + #"\tModLoader"#, 1281930) == "none" && id(steam + #"\Terraria Dedicated Server"#) == "none",
       "Spintires, Indivisible's soundtrack, tModLoader and the Terraria server folder do not take MudRunner's, Indivisible's or Terraria's list")
@@ -2069,8 +3048,9 @@ assert presets['resident-evil-requiem-demo']['lines'][2:] == [_std, _nocopy, 'd3
                                                          'env.MADEIRA_FILE_TRACE_LIMIT = 30000'] and presets['resident-evil-requiem-demo']['version'] == 3 \
     and presets['resident-evil-requiem-demo']['switches'] == '', presets['resident-evil-requiem-demo']
 assert {'line': _nocopy, 'minBuild': 576} in _cfg('resident-evil-requiem-demo')
-assert sorted(r['id'] for r in recs['rules'] if 'd3d12-pso-cached-blob' in json.dumps(r['config'])) == ['resident-evil-requiem', 'resident-evil-requiem-demo'], \
-    'only the two Resident Evil Requiem lists carry the cached-blob line'
+assert sorted(r['id'] for r in recs['rules'] if 'd3d12-pso-cached-blob' in json.dumps(r['config'])) == ['resident-evil-requiem', 'resident-evil-requiem-demo',
+                                                                                                 'the-last-of-us-part-1'], \
+    'only the two Resident Evil Requiem lists and The Last of Us Part I (v8, build 643: proven by hand) carry the cached-blob line'
 _d3d9emu = {'line': 'env.MADEIRA_D3D9 = emulated', 'minBuild': 598}
 for _id in ('resident-evil-6', 'resident-evil-revelations-2'):
     # v2 (round 624, agent D2: 93WQEN, a copy from outside Steam at 60 FPS): the same lines, the program match without the Steam condition.
@@ -2118,7 +3098,7 @@ for _id in ('hollow-knight-silksong', 'hollow-knight'):
     for _l in ('env.MADEIRA_WG_64BIT = 1', 'env.MADEIRA_OPTIN_DLLS = msvproc', 'env.MADEIRA_WG_VPROC = 1'):
         assert {'line': _l, 'minBuild': 626} in _cfg(_id), (_id, _l)
 assert {'line': 'env.MADEIRA_WG_VPROC = 1', 'minBuild': 626} in _cfg('power-drill-massacre')
-assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_WG_VPROC' in json.dumps(r['config'])) == ['hollow-knight', 'hollow-knight-silksong', 'power-drill-massacre']
+assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_WG_VPROC' in json.dumps(r['config'])) == ['cult-of-the-lamb', 'hollow-knight', 'hollow-knight-silksong', 'power-drill-massacre']   # Cult of the Lamb: round 668 (K1 S1)
 assert '"MADEIRA_WG_VPROC",   // build 626' in (app / 'GameRecommendationsList.swift').read_text() and '$0 == "msvproc"' in (app / 'GameRecommendationsList.swift').read_text()
 # Round 624: the diagnostic lists of Blasphemous, the NW.js games and osu! mirror the game's own log too (each to name its stop).
 assert sorted(r['id'] for r in recs['rules'] if 'MADEIRA_GUEST_LOG' in json.dumps(r['config'])) == ['aliens-colonial-marines', 'arcade-paradise', 'bioshock-infinite-epic', 'blasphemous', 'call-of-duty-modern-warfare-2-2009', 'caravan-sandwitch', 'crosscode', 'danganronpa-trigger-happy-havoc', 'darksiders-warmastered-edition', 'dead-island-definitive', 'doki-doki-literature-club', 'friends-vs-friends', 'goldsrc-hl-exe', 'gta4-steam', 'haak', 'nwjs-game-exe', 'osu', 'project-zomboid', 'resident-evil-requiem-demo', 'rotfront', 'stalker-xray-engine', 'toem', 'vampire-bloodlines'], \
@@ -2145,7 +3125,7 @@ with tempfile.TemporaryDirectory(prefix='madeira-recommended-') as directory:
                                 if line.strip() and not line.strip().startswith('#'))
         rdr2_config_lines += sum(1 for _l, _b in R631['rdr2-steam'] if _b <= 602)   # round 631's lines the harness's build 602 gets
         (temporary / 'main.swift').write_text(main.replace('@RDR2_CONFIG_LINES@', str(rdr2_config_lines))
-                                              .replace('@RULE_COUNT@', str(sum(1 for r in recs['rules'] if r.get('minBuild', 0) <= 602))))   # the rules build 602 knows (round 632: three rules start with build 632)
+                                              .replace('@RULE_COUNT@', str(sum(1 for r in recs['rules'] if r.get('minBuild', 0) <= 602) + len(NIGHT_NEW) + len(NEW668) + len(NEW669) + len(NEW677) + len(NEW707) + 1)))   # + 1: nunholy (round 677 G3 S1), taken out above with the MIP_CLAMP_AUTO = 2 rows   # the rules build 602 knows (round 632: three rules start with build 632; round 668: the new rows pinned above, which have no row minBuild)
         (temporary / 'drive').mkdir()
         (temporary / 'configs').mkdir()
         (temporary / 'recs').mkdir()

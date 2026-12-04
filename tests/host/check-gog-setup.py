@@ -76,8 +76,8 @@ script = script[:script.index("\n    }\n")]
 check("guard usesLaunchOptions, wantsServicesBatch else { return nil }" in script
       and script.index('lines.append("start \\"\\" \\"C:\\\\windows\\\\system32\\\\services.exe\\"")') < script.index("if !setup.isEmpty { lines.append(setup) }") < script.index('lines.append(unicode ? "cd /d'),
       "the services batch: the installers go between the services.exe line and the cd line")
-check("private var wantsServicesBatch: Bool {\n        startServices == true || !(Self.gogSetup(for: id) ?? \"\").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty\n    }" in library
-      and library.count("wantsServicesBatch") == 3, "a batch is wanted by startServices as before, or by installers to run; nothing else changes")
+check("private var wantsServicesBatch: Bool {\n        startServices == true || wantsRockstarServices || !(Self.gogSetup(for: id) ?? \"\").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty\n    }" in library
+      and library.count("wantsServicesBatch") == 3, "a batch is wanted by startServices as before, by a keyed local Rockstar start (R1 S5), or by installers to run; nothing else changes")
 check("private static var gogSetup: [UUID: String] = [:]" in library and "never part of the saved entry" in library,
       "the installers are kept in memory (a static table), never in the saved entry")
 launch = (APP / "BCDGameSetup/BCDGameStartLaunch.swift").read_text()
@@ -115,7 +115,7 @@ else:
         shutil.copy(R / "tests/host/gog-setup/bcd_main.swift", harness)
         engine = [str(CONTENT / f) for f in ["BCDContentPlan.swift", "BCDContentCodec.swift", "BCDContentJournal.swift", "BCDContentFetch.swift",
                                               "BCDContentEngine.swift", "BCDContentQueue.swift", "BCDContentSecrets.swift"]]
-        files = [str(GOG / f) for f in ["BCDGOGAuth.swift", "BCDGOGCatalog.swift", "BCDGOGContent.swift", "BCDGOGInstall.swift",
+        files = [str(GOG / f) for f in ["BCDGOGAuth.swift", "BCDGOGCatalog.swift", "BCDGOGContent.swift", "BCDGOGContentV1.swift", "BCDGOGInstall.swift",
                                          "GOGInstallScript.swift", "GOGSetup.swift", "BCDGOGUpdate.swift"]]
         exe = work / "setup"
         build = subprocess.run([swiftc, "-parse-as-library", "-swift-version", "5", "-Onone", "-o", str(exe), str(harness)] + engine + files,

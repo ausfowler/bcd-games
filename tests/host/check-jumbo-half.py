@@ -56,8 +56,14 @@ typedef unsigned int ULONG, NTSTATUS;
 #define MEM_RESERVE 0x2000
 #define STATUS_SUCCESS 0
 #define STATUS_CONFLICTING_ADDRESSES 0xc0000018
+#define MEM_TOP_DOWN 0x100000
+#define IOS_OVERSIZE_MIN 0x1000000000ULL
 #define OLD_PATH 0xdead
 #define G 0x40000000ul
+/* night round 2026-11-11 (A1 S3): the real part bcd.cfg oversize-reserve-mb gives (0 = oversize-reserve off) */
+static long long oversize_mb;
+static long long ios_oversize_real_mb( void ) { return oversize_mb; }
+static unsigned long long ios_oversize_min( void ) { return IOS_OVERSIZE_MIN; }
 static ULONG_PTR ios_usable_va_floor = 0x7038000000ul;
 static struct { ULONG_PTR lo, hi; } used[64];
 static int nused, calls;
@@ -157,6 +163,47 @@ int main( void )
     expect( "no hole for the half: the old path", "1", 32 * G, MEM_RESERVE, OLD_PATH, 0, 32 * G, -1 );
     expect( "a commit is never served", "1", 32 * G, MEM_RESERVE | MEM_COMMIT, OLD_PATH, 0, 32 * G, 0 );
     nholes = 0;
+    /* night round 2026-11-11 (A1 S3, The Witcher 3 DirectX 12: 16 + 64 + 32 GB): value 2 keeps halving, down to 4 GB. The window holds one free 8 GB
+     * slot (0x7400000000) and nothing else below 0x7c00000000 */
+    nused = 0;
+    occupy( 0x7000000000ul, 0x7400000000ul );
+    occupy( 0x7600000000ul, 0x7c00000000ul );
+    expect( "value 1: 32 GB finds no 16 GB half: the old path", "1", 32 * G, MEM_RESERVE, OLD_PATH, 0, 32 * G, -1 );
+    expect( "value 2: 32 GB -> the 8 GB slot", "2", 32 * G, MEM_RESERVE, STATUS_SUCCESS, 0x7400000000ul, 8 * G, -1 );
+    expect( "value 2: the slot is taken now, the old path", "2", 32 * G, MEM_RESERVE, OLD_PATH, 0, 32 * G, -1 );
+    /* a request below 16 GB has no size between its half and 4 GB: value 2 = value 1 */
+    nused = 0;
+    occupy( 0x7000000000ul, 0x7400000000ul );
+    occupy( 0x7600000000ul, 0x7c00000000ul );
+    expect( "value 2: 8 GB -> its 4 GB half, as value 1", "2", 8 * G, MEM_RESERVE, STATUS_SUCCESS, 0x7400000000ul, 4 * G, -1 );
+    nused = 0;
+    occupy( 0x7000000000ul, 0x7400000000ul );
+    occupy( 0x7500000000ul, 0x7c00000000ul );
+    expect( "value 2: 8 GB with only a 4 GB slot free: its half, as value 1", "2", 8 * G, MEM_RESERVE, STATUS_SUCCESS, 0x7400000000ul, 4 * G, -1 );
+    /* 16 GB: the half (8 GB) has no slot, the quarter (4 GB) has */
+    nused = 0;
+    occupy( 0x7000000000ul, 0x7400000000ul );
+    occupy( 0x7500000000ul, 0x7c00000000ul );
+    expect( "value 1: 16 GB with only a 4 GB slot: the old path", "1", 16 * G, MEM_RESERVE, OLD_PATH, 0, 16 * G, -1 );
+    expect( "value 2: 16 GB with only a 4 GB slot: 4 GB", "2", 16 * G, MEM_RESERVE, STATUS_SUCCESS, 0x7400000000ul, 4 * G, -1 );
+    /* nothing of 4 GB or more is free: the old path */
+    nused = 0;
+    occupy( 0x7000000000ul, 0x7c00000000ul );
+    expect( "value 2: no slot of 4 GB: the old path", "2", 64 * G, MEM_RESERVE, OLD_PATH, 0, 64 * G, -1 );
+    /* the 64 GB request with oversize-reserve = 1 skips the loop: oversize's smaller real part (below) must serve it */
+    nused = 0;
+    occupy( 0x7000000000ul, 0x7400000000ul );
+    occupy( 0x7600000000ul, 0x7c00000000ul );
+    oversize_mb = 6144;
+    expect( "value 2 + oversize-reserve: 64 GB is left to the oversize serving (no grant here)", "2", 64 * G, MEM_RESERVE, OLD_PATH, 0, 64 * G, -1 );
+    expect( "value 2 + oversize-reserve: a 32 GB request is still halved down", "2", 32 * G, MEM_RESERVE, STATUS_SUCCESS, 0x7400000000ul, 8 * G, -1 );
+    oversize_mb = 0;
+    nused = 0;
+    occupy( 0x7000000000ul, 0x7400000000ul );
+    occupy( 0x7600000000ul, 0x7c00000000ul );
+    expect( "value 2 without oversize-reserve: 64 GB -> the 8 GB slot", "2", 64 * G, MEM_RESERVE, STATUS_SUCCESS, 0x7400000000ul, 8 * G, -1 );
+    expect( "value 2: a commit is never served", "2", 32 * G, MEM_RESERVE | MEM_COMMIT, OLD_PATH, 0, 32 * G, 0 );
+    nused = 0;
     printf( "%s\n", fails ? "HARNESS FAILED" : "harness ok" );
     return fails != 0;
 }
@@ -184,7 +231,13 @@ check("the block runs after the holdback was tried and before the band census",
       fail.index('ios_jumbo_holdback_take( *size_ptr );') < fail.index('getenv( "MADEIRA_JUMBO_HALF" )') <
       fail.index('ios_band_census( "jumbo reserve failed" );'))
 check("it logs [jumbo-half] at most 32 times",
-      block.count("if (half_logs++ < 32)") == 3 and block.count('"[jumbo-half] madeira-bcd') == 3)
+      block.count("if (half_logs++ < 32)") == 5 and block.count('"[jumbo-half] madeira-bcd') == 5)
+value2 = block[block.index("[jumbo-half] value 2"):block.index("no free %lu MB slot below")]
+check("value 2 (night round 2026-11-11, A1 S3) runs after step 2, only for value '2', halves from the half's half down to 4 GB with the same two "
+      "attempts per size, and leaves a 64 GB-or-more request to oversize-reserve",
+      block.index("[jumbo-half] step 2") < block.index("[jumbo-half] value 2") and "if (jh[0] == '2' && !(want >= ios_oversize_min() && ios_oversize_real_mb() > 0" in value2
+      and "for (f = half / 2; f >= 0x100000000ull; f /= 2)" in value2 and value2.count("allocate_virtual_memory(") == 2
+      and "jumbo_half_nested = 1;" in value2 and "(jh[0] == '1' || jh[0] == '2')" in block)
 step2 = block[block.index("[jumbo-half] step 2"):]
 check("step 2 (round 624) runs after the aligned scan, once: its own request is not halved again (a thread-local guard)",
       block.index("for (; a + half <= 0x7c00000000ull; a += half)") < block.index("[jumbo-half] step 2")
@@ -194,9 +247,98 @@ check("step 2 (round 624) runs after the aligned scan, once: its own request is 
 wf = (R / ".github/workflows/build-ipa.yml").read_text()
 check("CI runs this check", "run: python3 tests/host/check-jumbo-half.py" in wf)
 cat = (R / "app/Madeira/ConfigCatalog.generated.swift").read_text()
-check("the catalog documents env.MADEIRA_JUMBO_HALF (default 0)",
+check("the catalog documents env.MADEIRA_JUMBO_HALF (default 0; values 0, 1, 2)",
       'ConfigOption(key: "env.MADEIRA_JUMBO_HALF", title: "Give a too-large probe reservation half its size", '
-      'kind: .bool, defaultValue: "0"' in cat)
+      'kind: .int, defaultValue: "0"' in cat and '2 (build 652)' in cat)
+
+if cc:
+    init = src[src.index("void ios_jumbo_holdback_init( void )"):]
+    init = init[:init.index("\n}\n") + 3]
+    hold = r'''
+#include <assert.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+
+typedef uint64_t mach_vm_address_t, mach_vm_size_t;
+typedef unsigned mach_msg_type_number_t, natural_t;
+typedef void *task_info_t, *vm_region_recurse_info_t;
+typedef struct { int unused; } vm_region_submap_info_data_64_t;
+typedef struct { mach_vm_address_t min_address, max_address; } task_vm_info_data_t;
+#define TASK_VM_INFO 1
+#define TASK_VM_INFO_COUNT 4
+#define VM_REGION_SUBMAP_INFO_COUNT_64 1
+#define KERN_SUCCESS 0
+#ifndef MAP_NORESERVE
+# define MAP_NORESERVE 0
+#endif
+#define MB (1ull << 20)
+#define FLOOR 0x100000000ull
+#define CEILING 0x458000000ull
+static uintptr_t ios_jumbo_hold_base;
+static size_t ios_jumbo_hold_keep, ios_jumbo_hold_size;
+static unsigned attempts;
+static int no_room, off;
+static int mach_task_self(void) { return 1; }
+static long long madeira_cfg_int(const char *key, long long fallback)
+{
+    return !off && !strcmp(key, "jumbo-mb") ? 1536 : fallback;
+}
+static int task_info(int task, int kind, task_info_t info, unsigned *count)
+{
+    *(task_vm_info_data_t *)info = (task_vm_info_data_t){ FLOOR, CEILING };
+    return KERN_SUCCESS;
+}
+static int mach_vm_region_recurse(int task, mach_vm_address_t *base, mach_vm_size_t *size,
+                                 natural_t *depth, vm_region_recurse_info_t info, unsigned *count)
+{
+    if (*base <= FLOOR) {
+        *base = FLOOR;
+        *size = 0x3e8000000ull - FLOOR;
+        return KERN_SUCCESS;
+    }
+    if (*base < CEILING) {
+        *base = no_room ? 0x438000000ull : 0x448000000ull;
+        *size = CEILING - *base;
+        return KERN_SUCCESS;
+    }
+    return 1;
+}
+static void *anon_mmap_tryfixed(void *start, size_t size, int prot, int flags)
+{
+    attempts++;
+    if ((uintptr_t)start < FLOOR || (uintptr_t)start > CEILING - size) return MAP_FAILED;
+    assert(prot == PROT_NONE);
+    return start;
+}
+@INIT@
+int main(int argc, char **argv)
+{
+    off = !strcmp(argv[1], "off");
+    no_room = !strcmp(argv[1], "no-room");
+    ios_jumbo_holdback_init();
+    if (off || no_room) return attempts != 0 || ios_jumbo_hold_size != 0;
+    return !(attempts == 1 && ios_jumbo_hold_base == 0x3e8000000ull &&
+             ios_jumbo_hold_size == 1536 * MB);
+}
+'''.replace("@INIT@", init)
+    with tempfile.TemporaryDirectory() as tmp:
+        hold_c, hold_exe = Path(tmp) / "hold.c", Path(tmp) / "hold"
+        hold_c.write_text(hold)
+        result = subprocess.run([cc, "-Wall", "-Werror", str(hold_c), "-o", str(hold_exe)],
+                                capture_output=True, text=True)
+        check("the production holdback initializer compiles", result.returncode == 0)
+        if result.returncode:
+            print(result.stderr[-2000:])
+        else:
+            for mode in ("limited", "no-room", "off"):
+                result = subprocess.run([str(hold_exe), mode], capture_output=True, text=True)
+                check("the opt-in holdback considers only the real task map (" + mode + ")", result.returncode == 0)
+                if result.returncode:
+                    print(result.stderr[-2000:])
 
 print("PASS: jumbo half" if ok else "FAILED: jumbo half")
 sys.exit(0 if ok else 1)

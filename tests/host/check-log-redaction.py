@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # Copyright 2026 Ash Hopkins. This file was taken from https://github.com/willfaust/Madeira (pull request #461)
 # under GPL-3.0-or-later and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
+# Portions copyright 2026 Russell Barton: code taken from https://github.com/thebcd69/bcd-games (pull request #46 by rbarton124)
+# under GPL-3.0-or-later with the Madeira Converter Exception and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 """Credential-like values never reach a log through a command line.
 
 Compiles the production build/madeira_redact.h into a small harness (ASan and
@@ -31,7 +33,7 @@ No Wine, SDK, device or credentials are needed. Run with python3.
 
 madeira-bcd: taken from upstream Madeira (88d6143 and later, check-log-redaction.py; GPL-3.0-or-later with the Madeira Converter
 Exception). The wiring checks at the end are BCD's own: BCD masks Epic's sign-in arguments first (build/bcd_epic_mask.h) and
-the redactor runs on that copy; the three "cmdline-tail" echoes ([proc-gate] steamwebhelper, [sc-cef], [ea-cef]) share one helper.
+the redactor runs on that copy; the "cmdline-tail" echoes ([proc-gate] steamwebhelper, [sc-cef], [ea-cef], [ubi-cef], [cef-one]) share one helper.
 """
 import os, re, shutil, subprocess, tempfile
 from pathlib import Path
@@ -274,9 +276,9 @@ helper = proc[proc.index("static void ios_cmdline_tail("):]
 helper = helper[:helper.index("\n}\n")]
 check("madeira_redact_line_w( (const unsigned short *)line" in helper and "shown[tstart + ti]" in helper and "(char)line" not in helper,
       "the cmdline-tail echo is cut from the redacted line")
-check(len(re.findall(r"ios_cmdline_tail\( nbuf, o, tail \);", proc)) == 3
+check(len(re.findall(r"ios_cmdline_tail\( nbuf, o, tail \);", proc)) == 5
       and "tail[ti] = (char)nbuf[" not in proc and "WCHAR c = nbuf[tstart + ti];" not in proc,
-      "all three cmdline-tail echoes ([proc-gate] steamwebhelper, [sc-cef], [ea-cef]) use it")
+      "all five cmdline-tail echoes ([proc-gate] steamwebhelper, [sc-cef], [ea-cef], [ubi-cef], [cef-one]) use it")
 check('#include "../../build/madeira_redact.h"' in bridge
       and "madeira_redact_arg_a(masked_len >= 0 ? masked : extra_argv[i], &credential_next, shown, sizeof(shown));" in bridge
       and 'argv[%d] = %s\\n", 2 + i, shown);' in bridge

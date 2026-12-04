@@ -1,42 +1,77 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright 2026 thebcd69 (BCD)
 // BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+// Portions copyright 2026 Paulo Eduardo Correa (pauloec): the native iPhone Duo interface (Liquid Glass, system tabs, controller navigation, Windows desktop on Home), from thebcd69/bcd-games pull request #43; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
+// Portions copyright 2026 creeper4004: colour profiles and Settings > Appearance, from thebcd69/bcd-games pull request #27; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
+
 // Modified 2026-10-31 (ausfowler/bcd-games): the Claw Deck look -- ink ground, frosted
 // glass, one blue accent, a white focus ring, Segoe-like (SF Pro) type.
 
 import SwiftUI
 
-/// The Claw Deck look (fork, 2026-10-31), replacing BCD's night-violet one (2026-10-18).
-/// Values from Claw Deck 3.0 (src/look.rs, ausfowler/rusty-clawdeck): INK 14,16,21; BLUE
-/// 26,159,255; MUTED 139,146,154; SOFT 195,200,207; glass rgba(30,34,42,205) with a white
-/// hairline; ready green 93,214,109; alert red 255,94,94. The token names stay BCD's, so
-/// every screen built on them takes the new look and no screen or setting moves.
-enum BCDStyle {
-    static let ground = Color(red: 0.039, green: 0.043, blue: 0.059)        // #0A0B0F
-    static let groundTop = Color(red: 0.086, green: 0.098, blue: 0.122)     // #16191F
-    static let surface = Color(red: 0.118, green: 0.133, blue: 0.165)       // #1E222A (Claw Deck glass)
-    static let surfaceRaised = Color(red: 0.149, green: 0.165, blue: 0.200) // #262A33
-    static let stroke = Color(red: 0.200, green: 0.216, blue: 0.247)        // #33373F (white 13% on glass)
-    static let text = Color(red: 0.957, green: 0.965, blue: 0.973)          // #F4F6F8
-    static let textSoft = Color(red: 0.616, green: 0.643, blue: 0.675)      // #9DA4AC (between MUTED and SOFT)
-    static let violet = Color(red: 0.102, green: 0.624, blue: 1.0)          // #1A9FFF Claw Deck BLUE (name kept)
-    static let fuchsia = Color(red: 0.420, green: 0.776, blue: 1.0)         // #6BC6FF light blue (name kept)
-    static let lavender = Color(red: 0.765, green: 0.784, blue: 0.812)      // #C3C8CF Claw Deck SOFT (name kept)
-    static let mint = Color(red: 0.365, green: 0.839, blue: 0.427)          // #5DD66D
-    static let alert = Color(red: 1.0, green: 0.369, blue: 0.369)           // #FF5E5E
 
+/// Glass belongs to the control layer. Content cards retain an opaque reading surface.
+private struct BCDGlassSurface<S: Shape>: ViewModifier {
+    let shape: S
+    var tint: Color?
+    var interactive: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.isEnabled) private var enabled
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if reduceTransparency {
+            content.background(BCDStyle.surfaceRaised, in: shape)
+                .overlay(shape.stroke(BCDStyle.textSoft.opacity(0.5), lineWidth: 1))
+        } else if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.tint(tint).interactive(interactive && enabled), in: shape)
+        } else {
+            content.background(.regularMaterial, in: shape)
+                .overlay(shape.stroke(BCDStyle.stroke, lineWidth: 1))
+        }
+    }
+}
+
+extension View {
+    func bcdGlass<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+        modifier(BCDGlassSurface(shape: shape, tint: tint, interactive: interactive))
+    }
+}
+
+
+/// Shared semantic palette. The historical color names remain as aliases so every BCD
+/// screen follows the selected profile, including panels hosted in their own windows.
+enum BCDStyle {
+    static var ground: Color { BCDThemeStore.shared.color("ground") }
+    static var groundTop: Color { BCDThemeStore.shared.color("groundTop") }
+    static var surface: Color { BCDThemeStore.shared.color("surface") }
+    static var surfaceRaised: Color { BCDThemeStore.shared.color("surfaceRaised") }
+    static var stroke: Color { BCDThemeStore.shared.color("stroke") }
+    static var text: Color { BCDThemeStore.shared.color("text") }
+    static var textSoft: Color { BCDThemeStore.shared.color("textSoft") }
+    static var violet: Color { BCDThemeStore.shared.color("accent") }
+    static var fuchsia: Color { BCDThemeStore.shared.color("accentSecondary") }
+    static var lavender: Color { BCDThemeStore.shared.color("accentSoft") }
+    static var mint: Color { BCDThemeStore.shared.color("success") }
+    static var alert: Color { BCDThemeStore.shared.color("danger") }
+    static var amber: Color { BCDThemeStore.shared.color("warning") }
+    static var panel: Color { BCDThemeStore.shared.color("panel") }
+    static var onAccent: Color { BCDThemeStore.shared.color("onAccent") }
+
+    static var backdrop: LinearGradient { LinearGradient(colors: [groundTop, ground, ground], startPoint: .top, endPoint: .bottom) }
+
+    // MCD (Mobile Claw Deck): the Claw Deck look's own tokens and type, kept beside BCD's palette. The colours above follow BCD's
+    // Appearance profile, whose default here is Claw Deck (MCDTheme.swift); these stay Claw Deck's whatever profile is chosen.
     /// Claw Deck's accent and its controller-glyph colours (look.rs `hint`).
-    static let accent = violet
+    static var accent: Color { violet }
     static let ink = Color(red: 0.055, green: 0.063, blue: 0.082)           // #0E1015 INK
     static let padA = Color(red: 0.184, green: 0.659, blue: 0.310)          // #2FA84F
     static let padB = Color(red: 0.851, green: 0.220, blue: 0.227)          // #D9383A
     static let padX = Color(red: 0.153, green: 0.475, blue: 0.839)          // #2779D6
     static let padY = Color(red: 0.878, green: 0.663, blue: 0.110)          // #E0A91C
+    /// Claw Deck's single-colour glow (BCD's runs violet to fuchsia).
+    static var glow: LinearGradient { LinearGradient(colors: [violet.opacity(0.95), violet.opacity(0.55)], startPoint: .leading, endPoint: .trailing) }
 
-    static let glow = LinearGradient(colors: [violet.opacity(0.95), violet.opacity(0.55)], startPoint: .leading, endPoint: .trailing)
-    static let backdrop = LinearGradient(colors: [groundTop, ground, ground], startPoint: .top, endPoint: .bottom)
-
-    // Segoe UI on Claw Deck; SF Pro (the default design) is its counterpart on iOS.
+    // Segoe UI on Claw Deck; SF Pro (the default design) is its counterpart on iOS. MCD: Claw Deck's weights, not BCD's rounded ones.
     static func title(_ size: CGFloat = 32) -> Font { .system(size: size, weight: .bold, design: .default) }
     static func heading(_ size: CGFloat = 19) -> Font { .system(size: size, weight: .semibold, design: .default) }
     static func body(_ size: CGFloat = 16) -> Font { .system(size: size, weight: .regular, design: .default) }
@@ -76,9 +111,18 @@ struct BCDLogoMark: View {
 }
 
 /// The main action: Claw Deck's focused button -- blue glass fill, white 2 pt ring, soft blue glow.
+/// BCD's native Duo interface (BCDDuoFeatures, opt-in) keeps BCD's Liquid Glass capsule.
 struct BCDPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if BCDDuoFeatures.active {
+        configuration.label
+            .font(BCDStyle.label(17))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .bcdGlass(in: Capsule(), tint: BCDStyle.violet, interactive: true)
+            .opacity(enabled ? 1 : 0.45)
+        } else {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         configuration.label
             .font(BCDStyle.label(17))
@@ -91,6 +135,7 @@ struct BCDPrimaryButtonStyle: ButtonStyle {
             .opacity(enabled ? 1 : 0.45)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        }
     }
 }
 
@@ -107,7 +152,14 @@ struct BCDSecondaryButtonStyle: ButtonStyle {
 
 /// An outlined alternative to the primary action.
 struct BCDOutlineButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if BCDDuoFeatures.active {
+        configuration.label
+            .font(BCDStyle.label(16))
+            .foregroundStyle(BCDStyle.text)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .bcdGlass(in: Capsule(), interactive: true)
+        } else {
         configuration.label
             .font(BCDStyle.label(16))
             .foregroundStyle(BCDStyle.text)
@@ -115,6 +167,7 @@ struct BCDOutlineButtonStyle: ButtonStyle {
             .background(BCDStyle.surface.opacity(configuration.isPressed ? 0.6 : 0.85),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        }
     }
 }
 

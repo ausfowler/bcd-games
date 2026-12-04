@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright 2026 thebcd69 (BCD)
 // BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+// Portions copyright 2026 Paulo Eduardo Correa (pauloec): the native iPhone Duo interface (Liquid Glass, system tabs, controller navigation, Windows desktop on Home), from thebcd69/bcd-games pull request #43; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
+// Portions copyright 2026 creeper4004: colour profiles and Settings > Appearance, from thebcd69/bcd-games pull request #27; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 
 import Combine
 import Foundation
@@ -239,6 +241,44 @@ struct BCDCloudConflict: Identifiable, Equatable {
     }
 }
 
+// cloud-pending-begin (tests/host/check-cloud-pending.py compiles the lines down to cloud-pending-end on their own)
+// madeira-bcd (Porthole port, item 7): the cloud page lists the saves a sync would move, before anything moves, and can check again
+// without moving anything (it had listed only the saves that differ on both sides). That such a list is shown before a sync, and
+// "Check again", are ideas from Porthole's Steam Cloud page (knowledge only: no code of Porthole is here).
+/// One save the next sync would move.
+struct BCDCloudPending: Identifiable, Equatable {
+    var name: String
+    var bytes: Int64
+    /// It goes up to the cloud; false: it comes down to this device.
+    var up: Bool
+    var id: String { (up ? "up." : "down.") + name }
+}
+
+enum BCDCloudPendingList {
+    /// The most rows a direction shows; the rest is counted in one more line.
+    static let most = 12
+
+    /// The heading over a direction's rows.
+    static func heading(up: Bool, cloud: String) -> String {
+        up ? "Waiting to go up to \(cloud)" : "Waiting to come down from \(cloud)"
+    }
+
+    /// A direction's rows: the first `most` names with their sizes, largest first among equals in the order given, and how many more.
+    static func rows(_ all: [BCDCloudPending], up: Bool, size: (Int64) -> String) -> (rows: [(id: String, title: String, detail: String)], more: String?) {
+        let mine = all.filter { $0.up == up }
+        let shown = mine.prefix(most).map { (id: $0.id, title: $0.name, detail: size($0.bytes)) }
+        let rest = mine.count - shown.count
+        return (shown, rest > 0 ? "and \(rest) more" : nil)
+    }
+
+    /// "Check again" is offered for Steam's cloud when nothing is being checked or moved and the player is signed in.
+    static let checkTitle = "Check again"
+    static let checkDetail = "Compares this device with the cloud again. Nothing is moved."
+    /// The action's name for the page's backend (its `set(_:to:for:)` with "run").
+    static let checkAction = "cloud-check"
+}
+// cloud-pending-end
+
 /// A game in Steam's store, found by name (Find on Steam).
 struct BCDStoreMatch: Identifiable, Hashable {
     var id: Int
@@ -272,9 +312,11 @@ struct BCDGameTuning: Equatable {
     var found: [String] = []
     /// What it tried, newest first: a title and a line under it each.
     var history: [(title: String, detail: String)] = []
+    /// madeira-bcd (Porthole port, item 10): the fix that waits for the player's yes (Settings › Logs › Ask before trying a fix); empty: none.
+    var waiting: [String] = []
 
     static func == (a: BCDGameTuning, b: BCDGameTuning) -> Bool {
-        a.on == b.on && a.status == b.status && a.canUndo == b.canUndo && a.found == b.found
+        a.on == b.on && a.status == b.status && a.canUndo == b.canUndo && a.found == b.found && a.waiting == b.waiting
             && a.history.map(\.title) == b.history.map(\.title) && a.history.map(\.detail) == b.history.map(\.detail)
     }
 }
@@ -374,6 +416,10 @@ struct BCDGameDetails: Equatable {
     var cloudNames = BCDCloudNames()
     /// The saves Steam Cloud and this device disagree on.
     var cloudConflicts: [BCDCloudConflict] = []
+    /// The saves the next sync would move, one way or the other (the last comparison's plan). Empty for a store that does not tell.
+    var cloudPending: [BCDCloudPending] = []
+    /// The cloud page offers Check again (Steam's cloud: a comparison that moves nothing).
+    var cloudCanCheck = false
     /// Why the last sync stopped, beside what it compared.
     var cloudProblem: String? = nil
     /// The last sync: saves received (and how many replaced ones were backed up first), sent.
@@ -450,6 +496,8 @@ struct BCDGameDetails: Equatable {
     func applyRecommendedSettings(_ game: BCDGame)
     func setTuning(_ on: Bool, for game: BCDGame)
     func undoTuning(_ game: BCDGame)
+    /// madeira-bcd (Porthole port, item 10): the player says yes to the fix that waits.
+    func approveTuning(_ game: BCDGame)
     /// Writes the lines auto-tune kept into the game's own config.
     func writeTuningLines(_ game: BCDGame)
     /// Auto-tune's report for this game, to share; nil: nothing to report.
@@ -480,6 +528,7 @@ struct BCDGameDetails: Equatable {
 }
 
 extension BCDGameDetailBackend {
+    func approveTuning(_ game: BCDGame) {}
     func setWallpaper(from file: URL, for game: BCDGame) async throws { throw BCDGameError("A wallpaper cannot be set here.") }
     func logComment(for log: BCDGameLog) async -> String? { await logComment() }
 }
@@ -516,6 +565,8 @@ enum BCDGameAction: Hashable {
     case setTuning(Bool)
     case undoTuning
     case writeTuningLines
+    /// madeira-bcd (Porthole port, item 10).
+    case approveTuning
     case restoreSaves(URL)
     case sendLog(BCDGameLog)
     case saveConfig(String)
@@ -545,6 +596,7 @@ struct BCDGameQuestion: Equatable {
     var destructive: Bool
     /// A second way to say yes, shown between Cancel and the confirm button (the DLC question's "Game only").
     var alternative: String? = nil
+    var defaultCancel: Bool = false
 }
 
 extension BCDGameAction {
@@ -653,9 +705,9 @@ enum BCDLaunchFlags {
     static let flags = ["-dx11", "-dx12", "-dx10", "-dx9", "-windowed", "-fullscreen", "-nosplash"]
     /// Flags of which one at a time makes sense: asking for one takes the others out.
     private static let exclusive: [Set<String>] = [
-        ["-dx9", "-dx10", "-dx11", "-dx12"],
+        ["-dx9", "-dx10", "-dx11", "-dx12", "-vulkan"],
         ["-windowed", "-fullscreen"],
-        ["-force-dx9", "-force-d3d9", "-force-d3d11"],
+        ["-force-dx9", "-force-d3d9", "-force-d3d11", "-force-vulkan"],
     ]
 
     /// The quick picks under Launch arguments (round 604; Winlator's list of arguments that fix older and Unity games, and
@@ -671,6 +723,9 @@ enum BCDLaunchFlags {
         BCDGameChip(value: "-dx12", note: "Ask for Direct3D 12."),
         BCDGameChip(value: "-dx10", note: "Ask for Direct3D 10."),
         BCDGameChip(value: "-dx9", note: "Ask for Direct3D 9."),
+        // 2026-11-20 (a Discord request: The Talos Principle in Vulkan from the start): the game also needs a Vulkan driver.
+        BCDGameChip(value: "-vulkan", note: "Ask for Vulkan. The game also needs Vulkan (experimental) on in Graphics."),
+        BCDGameChip(value: "-force-vulkan", note: "Unity: Vulkan. The game also needs Vulkan (experimental) on in Graphics."),
         BCDGameChip(value: "-windowed", note: "Ask for a window."),
         BCDGameChip(value: "-fullscreen", note: "Ask for full screen."),
         BCDGameChip(value: "-popupwindow", note: "Unity: a borderless window."),
@@ -897,25 +952,32 @@ struct BCDGamePagePlan: Equatable {
                 notes.append(Note(text: blocker, warning: true))
                 break
             }
-            main = Choice(action: .install(.device), title: "Install", symbol: "arrow.down.circle.fill")
-            if system.freeExternalBytes != nil {
-                others.append(Choice(action: .install(.externalDrive), title: "External drive", symbol: "externaldrive"))
+            // A Steam game can also go to the external drive (Settings › Storage › External drives); the drive Settings chose
+            // for Steam installs comes first, this device second. An Epic game too (2026-11-20), this device first. Other stores
+            // install on this device.
+            let drive = game.store.installsOnDrive ? system.externalDriveName : nil
+            let external = drive != nil && system.installsToExternal && game.store == .steam
+            main = Choice(action: .install(external ? .externalDrive : .device), title: "Install", symbol: "arrow.down.circle.fill")
+            if drive != nil {
+                others.append(external ? Choice(action: .install(.device), title: "This device", symbol: "internaldrive")
+                                       : Choice(action: .install(.externalDrive), title: "External drive", symbol: "externaldrive"))
             }
             // A game whose size is not known yet (Epic's, until its first plan) starts the line with the place, capitalised.
             // A Steam game's size comes from Steam's product info before the download starts: about this much (shared
             // depots whose owner was not read count nothing).
             let size = game.size ?? details.installBytes
             let estimate = game.size == nil && details.installBytes != nil
-            var line = [size.map { (estimate ? "About " : "") + BCDFormat.bytes($0) }, size == nil ? "On this device" : "on this device"]
+            let place = external ? "on \(drive ?? "the external drive")" : "on this device"
+            var line = [size.map { (estimate ? "About " : "") + BCDFormat.bytes($0) }, size == nil ? place.prefix(1).uppercased() + place.dropFirst() : place]
                 .compactMap { $0 }.joined(separator: " ")
-            if let free = system.freeDeviceBytes { line += ", \(BCDFormat.bytes(free)) free" }
+            if let free = external ? system.freeExternalBytes : system.freeDeviceBytes { line += ", \(BCDFormat.bytes(free)) free" }
             installLine = line
             if game.store != .local, let account = accounts.first(where: { $0.store == game.store }), account.name == nil {
                 notes.append(Note(text: "Downloading needs your \(game.store.title) sign-in.", warning: true,
                                   fix: Choice(action: .signIn(game.store), title: "Sign in", symbol: "person.crop.circle")))
             }
-            if let size, let free = system.freeDeviceBytes, size > free {
-                notes.append(Note(text: "It needs \(estimate ? "about " : "")\(BCDFormat.bytes(size)); this device has \(BCDFormat.bytes(free)) free.", warning: true))
+            if let size, let free = external ? system.freeExternalBytes : system.freeDeviceBytes, size > free {
+                notes.append(Note(text: "It needs \(estimate ? "about " : "")\(BCDFormat.bytes(size)); \(external ? drive ?? "the external drive" : "this device") has \(BCDFormat.bytes(free)) free.", warning: true))
             }
             if let warning = details.installWarning { notes.append(Note(text: warning, warning: false)) }
         case .queued, .downloading, .installing:
@@ -1273,6 +1335,9 @@ struct BCDGamePending: Equatable {
             configDraft = nil
             backend?.writeTuningLines(game)
             messages["tuning"] = "Written into this game's config."
+        case .approveTuning:
+            backend?.approveTuning(game)
+            messages["tuning"] = "The next start tries it. Restart BCD before you play."
         case .restoreSaves(let file):
             work("restore") { backend in
                 let count = try await backend.restoreSaves(from: file)
@@ -1389,11 +1454,31 @@ private struct BCDGamePagePresenter: ViewModifier {
     @Binding var game: BCDGame?
     let from: String
 
-    func body(content: Content) -> some View {
-        content.fullScreenCover(item: $game, onDismiss: BCDPresentation.didClose) { opened in
-            BCDGamePage(gameID: opened.id, from: from) { game = nil }
-                .environmentObject(store)
-                .environmentObject(focus)
+    @ViewBuilder func body(content: Content) -> some View {
+        if BCDDuoFeatures.active {
+            content.navigationDestination(isPresented: Binding(get: { game != nil }, set: { if !$0 { game = nil } })) {
+                if let opened = game {
+                    BCDGamePage(gameID: opened.id, from: from, embeddedInNavigation: true) { game = nil }
+                        .environmentObject(store)
+                        .environmentObject(focus)
+                        .navigationTitle(opened.title)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .navigationBarBackButtonHidden()
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button { game = nil } label: { Label(from, systemImage: "chevron.left") }
+                                    .bcdFocusable("game.back", cornerRadius: 22) { game = nil }
+                            }
+                        }
+                }
+            }
+            .onChange(of: game?.id) { old, new in if old != nil && new == nil { BCDPresentation.didClose() } }
+        } else {
+            content.fullScreenCover(item: $game, onDismiss: BCDPresentation.didClose) { opened in
+                BCDGamePage(gameID: opened.id, from: from) { game = nil }
+                    .environmentObject(store)
+                    .environmentObject(focus)
+            }
         }
     }
 }
@@ -1444,12 +1529,16 @@ struct BCDGamePage: View {
     @StateObject private var model: BCDGamePageModel
     /// Options: nil while closed. A panel from the right, a sheet from the bottom on an upright
     /// phone; turning the phone moves it from one to the other.
+    @State private var pageWidth: CGFloat = 0
+    @State private var visible = false
+    @State private var owner = UUID()
     @State private var options: BCDGameOptionsPage?
     /// The Steam Workshop page, full screen over this one while it is up (it holds the controller's buttons).
     @State private var workshop: BCDWorkshopRoute?
     /// The layout as the size classes last said. Closures handed to the focus outlive the render
     /// that made them, so they read this, never the environment they captured.
     @State private var phoneUpright = false
+    let embeddedInNavigation: Bool
     let from: String
     let close: () -> Void
     private let preview: (panel: BCDGameOptionsPage?, ask: BCDGameAction?, after: Double)
@@ -1459,14 +1548,18 @@ struct BCDGamePage: View {
     /// saves, the Library section for a game just added, the preview app's screenshots (which
     /// turn the screen first).
     init(gameID: String, from: String, backend: BCDGameDetailBackend? = nil,
-         panel: BCDGameOptionsPage? = nil, ask: BCDGameAction? = nil, after: Double = 1, close: @escaping () -> Void) {
+         panel: BCDGameOptionsPage? = nil, ask: BCDGameAction? = nil, after: Double = 1, embeddedInNavigation: Bool = false, close: @escaping () -> Void) {
+        self.embeddedInNavigation = embeddedInNavigation
         self.from = from
         self.close = close
         preview = (panel, ask, after)
         _model = StateObject(wrappedValue: BCDGamePageModel(gameID: gameID, backend: backend ?? BCDGameDetailSource.backend))
     }
 
-    private var layout: BCDLayout { BCDLayout.of(horizontal: horizontal, vertical: vertical) }
+    private var layout: BCDLayout {
+        if embeddedInNavigation && pageWidth > 0 && pageWidth < 700 { return .phonePortrait }
+        return BCDLayout.of(horizontal: horizontal, vertical: vertical)
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -1506,16 +1599,20 @@ struct BCDGamePage: View {
                 hintBar(m, beside: options != nil && !phoneUpright && model.pending == nil)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if embeddedInNavigation { pageWidth = $0 } }
         .coordinateSpace(name: BCDFocus.space)
         .environment(\.bcdLayout, layout)
         .foregroundStyle(BCDStyle.text)
         .preferredColorScheme(.dark)
         .onAppear(perform: appeared)
         .onDisappear {
-            model.leave()
-            focus.closeLayer(Self.layer)
+            if embeddedInNavigation {
+                // Our full-screen Workshop cover keeps this page and its Options panel underneath it.
+                if workshop == nil { BCDDuoPageOwner.release(owner) }
+            } else { model.leave(); focus.closeLayer(Self.layer) }
         }
         .onChange(of: model.pending) { old, new in
+            guard !embeddedInNavigation || visible else { return }
             if old == nil, new != nil {
                 focus.openLayer(Self.askLayer)
                 focus.focused = new?.question.destructive == true ? "game.ask.no" : "game.ask.yes"
@@ -1526,6 +1623,7 @@ struct BCDGamePage: View {
         }
         // The DLC chooser: it holds the controller (layer "game.dlc.") and starts with the ring on its first row.
         .onChange(of: model.chooser != nil) { _, open in
+            guard !embeddedInNavigation || visible else { return }
             if open {
                 focus.openLayer(Self.dlcLayer)
                 focus.focused = model.chooser?.rows.first.map { BCDDLCChooserView.rowID($0.id) } ?? "game.dlc.install"
@@ -1546,14 +1644,24 @@ struct BCDGamePage: View {
         .onChange(of: workshop) { old, new in
             // Back from the Workshop page: this page's buttons are back, with the ring on the row that opened it.
             if old != nil, new == nil {
-                installButtons()
-                focus.focused = "game.panel.row.workshop"
+                if embeddedInNavigation {
+                    // The native Duo interface: later, and only while this page is the visible owner of the panel's layer.
+                    DispatchQueue.main.async {
+                        guard visible, BCDDuoPageOwner.owns(owner), options != nil, focus.ownsLayer(Self.panelLayer) else { return }
+                        installButtons()
+                        focus.focused = "game.panel.row.workshop"
+                    }
+                } else {
+                    installButtons()
+                    focus.focused = "game.panel.row.workshop"
+                }
             }
         }
         .bcdWorkshop($workshop)
         .onChange(of: model.details) { _, _ in installButtons() }
         // A game BCD finds it cannot install (a store's look at its files) loses Install while the page is open: the focus goes to Back.
         .onChange(of: model.plan.main == nil) { _, none in
+            guard !embeddedInNavigation || visible else { return }
             if none, focus.focused == "game.main" { focus.focused = "game.back" }
         }
         .onChange(of: layout) { _, now in phoneUpright = now == .phonePortrait }
@@ -1566,7 +1674,23 @@ struct BCDGamePage: View {
     static let askLayer = "game.ask."
     static let dlcLayer = BCDDLCChooserView.layer
 
+    private func deactivateEmbeddedPage() {
+        guard visible else { return }
+        visible = false
+        if model.pending != nil { model.answer(false) }
+        closeOptions()
+        model.leave()
+        focus.closeLayer(Self.layer)
+    }
+
     private func appeared() {
+        if embeddedInNavigation && visible && BCDDuoPageOwner.owns(owner) {
+            // Returning from our own cover must not reset the panel or replace its focus layer.
+            installButtons()
+            return
+        }
+        if embeddedInNavigation { BCDDuoPageOwner.claim(owner, cleanup: deactivateEmbeddedPage) }
+        visible = true
         phoneUpright = layout == .phonePortrait
         model.close = close
         model.open(store)
@@ -1575,6 +1699,7 @@ struct BCDGamePage: View {
         installButtons()
         if preview.panel != nil || preview.ask != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + preview.after) {
+                guard !embeddedInNavigation || visible else { return }
                 if let first = preview.panel { openOptions(first) }
                 if let ask = preview.ask { model.request(ask) }
             }
@@ -1587,6 +1712,7 @@ struct BCDGamePage: View {
     /// there is one, B back; in Options A chooses, Y puts a setting back to its default, B goes
     /// back or closes.
     private func installButtons() {
+        if embeddedInNavigation { guard visible, !focus.layerOpen || focus.ownsLayerTree(Self.layer) else { return } }   // native Duo interface only
         // The Steam Workshop page is up over this one: its buttons are in force.
         guard workshop == nil else { return }
         // The DLC chooser: A switches a row or presses a button, X selects all, Y none, B goes back to the question (short words: four hints must fit an upright phone).
@@ -1761,6 +1887,7 @@ struct BCDGamePage: View {
     private func landscape(_ game: BCDGame, _ m: BCDGamePageMetrics) -> some View {
         let plan = model.plan
         return ZStack(alignment: .topLeading) {
+            ScrollViewReader { scroller in
             ScrollView(.vertical, showsIndicators: false) {
                 HStack(alignment: .bottom, spacing: m.columnGap) {
                     mainColumn(game, plan, m)
@@ -1774,7 +1901,13 @@ struct BCDGamePage: View {
                 .frame(minHeight: m.size.height, alignment: .bottom)
             }
             .scrollBounceBehavior(.basedOnSize)
-            backButton.padding(.leading, m.gutter).padding(.top, m.pad ? 18 : 10)
+            .onChange(of: focus.focused) { _, id in
+                guard embeddedInNavigation, focus.controllerActive, let id, id.hasPrefix(Self.layer),
+                      !id.hasPrefix(Self.panelLayer), !id.hasPrefix(Self.askLayer), !id.hasPrefix(Self.dlcLayer) else { return }
+                withAnimation(.easeOut(duration: 0.18)) { scroller.scrollTo(id, anchor: .center) }
+            }
+            }
+            if !embeddedInNavigation { backButton.padding(.leading, m.gutter).padding(.top, m.pad ? 18 : 10) }
         }
     }
 
@@ -1806,7 +1939,7 @@ struct BCDGamePage: View {
                     withAnimation(.easeOut(duration: 0.2)) { scroller.scrollTo(id, anchor: .center) }
                 }
             }
-            backButton.padding(.leading, m.gutter).padding(.top, 8)
+            if !embeddedInNavigation { backButton.padding(.leading, m.gutter).padding(.top, 8) }
         }
     }
 
@@ -2005,7 +2138,9 @@ struct BCDGamePage: View {
                     .padding(.leading, m.gutter)
                     .padding(.trailing, panel ? m.panelWidth + m.gutter : m.gutter)
                     .background {
-                        if !panel {
+                        if embeddedInNavigation {
+                            BCDStyle.ground.ignoresSafeArea(edges: .bottom)
+                        } else if !panel {
                             LinearGradient(colors: [BCDStyle.ground.opacity(0), BCDStyle.ground.opacity(0.92)],
                                            startPoint: .top, endPoint: .bottom)
                                 .ignoresSafeArea(edges: .bottom)
@@ -2044,7 +2179,7 @@ private struct BCDGamePageMetrics {
 
 /// The warm amber of the warnings, as the shell's JIT and memory chips use it.
 enum BCDGameColors {
-    static let amber = Color(red: 1, green: 0.76, blue: 0.29)
+    static var amber: Color { BCDStyle.amber }
 }
 
 /// The hints along the bottom: each button's glyph and what it does here.
@@ -2406,6 +2541,11 @@ private struct BCDGameOptionsList: View {
             rows.append(BCDGameRow(id: "recommended", title: "Recommended settings", symbol: "checkmark.seal",
                                    detail: message("recommended") ?? what ?? "No tested list for this game yet", chevron: true,
                                    run: { commands?.show(.recommended, nil) }))
+            // Night round 2026-11-11 (A5 S14; MHG2T1: "a click that deletes the setting and resets ... the game, ... without need to delete and install
+            // again"): the same confirmed reset as Recommended settings > Reset to Recommended, one page up and in the player's words.
+            rows.append(BCDGameRow(id: "startover", title: "Start over with BCD's settings", symbol: "arrow.counterclockwise",
+                                   detail: "Removes the lines and switches you or auto-tune changed and puts BCD's recommended ones back. Your saves and the game's own files stay.",
+                                   tone: .destructive, run: request(.resetToRecommended)))
         }
         if let tuning = d.tuning {
             rows.append(BCDGameRow(id: "tuning", title: "Auto-tune", symbol: "wand.and.stars", value: tuning.on ? "On" : "Off",
@@ -2662,6 +2802,11 @@ private struct BCDGameOptionsList: View {
             rows.append(BCDGameRow(id: "sync", title: title, symbol: "arrow.triangle.2.circlepath", enabled: !working,
                                    run: { model.request(.syncCloud) }))
         }
+        if d.cloudCanCheck, !working, cloud != .signedOut, cloud != .off, cloud != .unsupported {
+            // madeira-bcd: a comparison that moves nothing ("cloud-check" is the live backend's action for it)
+            rows.append(BCDGameRow(id: "cloudcheck", title: BCDCloudPendingList.checkTitle, symbol: "arrow.clockwise",
+                                   detail: BCDCloudPendingList.checkDetail, run: { model.request(.set(BCDCloudPendingList.checkAction, "run")) }))
+        }
         if case .differ = cloud {
             rows.append(BCDGameRow(id: "cloudwins", title: "Use \(names.cloud)'s saves",
                                    detail: "This device's copies are backed up first.", run: { model.request(.keepCloud(fromCloud: true)) }))
@@ -2679,6 +2824,8 @@ private struct BCDGameOptionsList: View {
             BCDGameRow(id: "save." + conflict.id, title: conflict.name,
                        detail: conflict.lines(names.cloud).cloud + "\n" + conflict.lines(names.cloud).device, still: true)
         }
+        let goingUp = BCDCloudPendingList.rows(d.cloudPending, up: true, size: BCDFormat.bytes)
+        let comingDown = BCDCloudPendingList.rows(d.cloudPending, up: false, size: BCDFormat.bytes)
         var history: [String] = []
         if d.cloudReceived > 0 {
             history.append("Received \(BCDGameText.saves(d.cloudReceived)) from \(names.cloud)"
@@ -2700,6 +2847,18 @@ private struct BCDGameOptionsList: View {
             if !files.isEmpty {
                 BCDEyebrow(text: "Saves that differ").padding(.top, 10).padding(.leading, 4)
                 ForEach(files) { BCDGameRowView(row: $0) }
+            }
+            // madeira-bcd: what the next sync would move, before it moves (nothing is shown when nothing waits)
+            ForEach([(true, goingUp), (false, comingDown)], id: \.0) { up, list in
+                if !list.rows.isEmpty {
+                    BCDEyebrow(text: BCDCloudPendingList.heading(up: up, cloud: names.cloud)).padding(.top, 10).padding(.leading, 4)
+                    ForEach(list.rows, id: \.id) { row in
+                        BCDGameRowView(row: BCDGameRow(id: "pending." + row.id, title: row.title, detail: row.detail, still: true))
+                    }
+                    if let more = list.more {
+                        Text(more).font(BCDStyle.body(13)).foregroundStyle(BCDStyle.textSoft).padding(.horizontal, 4)
+                    }
+                }
             }
             ForEach(history, id: \.self) { line in
                 Text(line).font(BCDStyle.body(13)).foregroundStyle(BCDStyle.textSoft)
@@ -2740,7 +2899,7 @@ private struct BCDGameOptionsList: View {
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4).padding(.bottom, 4)
             }
             ForEach(rows) { BCDGameRowView(row: $0) }
-            Text("Recommended settings are the config lines and switches this game ran with in BCD's tests. A game gets them the first time BCD sees it; after that, your own changes stay until you reset.")
+            Text("Recommended settings are the config lines and switches this game ran with in BCD's tests. A game gets them the first time BCD sees it; after that, your own changes stay until you reset. A reset does not touch the game's own files: its saves and its in-game options.")
                 .font(BCDStyle.body(12)).foregroundStyle(BCDStyle.textSoft)
                 .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4).padding(.top, 4)
         }
@@ -2751,6 +2910,11 @@ private struct BCDGameOptionsList: View {
     private func tuningPage(_ tuning: BCDGameTuning) -> some View {
         var rows = [BCDGameRow(id: "tuning", title: "Auto-tune this game", detail: model.messages["tuning"] ?? tuning.status,
                                toggle: tuning.on, run: { model.request(.setTuning(!tuning.on)) })]
+        if !tuning.waiting.isEmpty {
+            // madeira-bcd (Porthole port, item 10): Ask before trying a fix.
+            rows.append(BCDGameRow(id: "approve", title: "Try the suggested fix", detail: tuning.waiting.joined(separator: "\n"),
+                                   run: { model.request(.approveTuning) }))
+        }
         if !tuning.found.isEmpty {
             rows.append(BCDGameRow(id: "write", title: "Keep what it found", detail: tuning.found.joined(separator: "\n"),
                                    run: { model.request(.writeTuningLines) }))

@@ -1,3 +1,7 @@
+/* Portions copyright 2026 Russell Barton: code taken from https://github.com/willfaust/Madeira (pull request #615, commit 6cfcc828: DEP options
+ * only for a WoW64 caller) under LGPL-2.1-or-later for BCD in November 2026. See THIRD-PARTY-NOTICES.md. */
+/* Portions copyright 2026 Russell Barton: code taken from https://github.com/thebcd69/bcd-games (pull request #46 by rbarton124)
+ * under LGPL-2.1-or-later and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md. */
 /* Portions copyright 2026 125hz and Ash Hopkins: code taken from https://github.com/willfaust/Madeira (pull requests #240, #461 and #549)
  * under LGPL-2.1-or-later and modified for BCD in October and November 2026. See THIRD-PARTY-NOTICES.md. */
 /*
@@ -77,6 +81,7 @@
 #include "unix_private.h"
 #include "ios_wow.h"
 #include "ios_spawn_swap.h"   /* Modified by BCD (2026-10-24): env.MADEIRA_SPAWN_SWAP, below */
+#include "ios_cef_images.h"   /* madeira-bcd: env.MADEIRA_CEF_POOL_IMAGES (cef_one_kind, below) */
 #include "../bcd_epic_mask.h"   /* Modified by BCD (2026-10-22): Epic's sign-in arguments are masked in the command line printed below */
 #include "wine/condrv.h"
 #include "wine/server.h"
@@ -474,13 +479,14 @@ static pthread_mutex_t ios_child_lock = PTHREAD_MUTEX_INITIALIZER;
  * as before. */
 #define IOS_CHILD_PATH 260
 /* gl (round 624, agent D2 S3): the process made a real call into BCD's OpenGL stub table (ios_child_slot_gl_call). */
-static struct { char name[64]; char path[IOS_CHILD_PATH]; double started; int used; void *peb; int exited; double exited_at; int noted; int gl; } ios_child_slots[IOS_CHILD_SLOTS];
+/* reporter / started_reporter (round 668, G2 S3): started as a crash uploader by its command line / started one (see ios_child_cmdline_reporter). */
+static struct { char name[64]; char path[IOS_CHILD_PATH]; double started; int used; void *peb; int exited; double exited_at; int noted; int gl; int reporter; int started_reporter; } ios_child_slots[IOS_CHILD_SLOTS];
 /* madeira-bcd (round 579, BCD Dock: the game died and the session stayed open): the last processes that ended, with the
  * status each ended with. The slots above are released when a child's boot thread returns (milliseconds after a healthy
  * exit), so the status has to live elsewhere: this ring keeps the last IOS_CHILD_ENDED ends (process_exit_wrapper,
  * through ios_child_slot_note_exit). Read by madeira_child_report (BCD Dock's game-end watch, Library.swift). */
 #define IOS_CHILD_ENDED 64
-static struct { char name[64]; char path[IOS_CHILD_PATH]; double started; double ended_at; int status; int gl; } ios_child_ended[IOS_CHILD_ENDED];
+static struct { char name[64]; char path[IOS_CHILD_PATH]; double started; double ended_at; int status; int gl; int reporter; int started_reporter; } ios_child_ended[IOS_CHILD_ENDED];
 static unsigned ios_child_ended_count;   /* ends ever noted; the ring holds the last IOS_CHILD_ENDED */
 /* spawns that found no free slot: processes this table cannot see (madeira_live_user_processes counts them as running) */
 static unsigned ios_child_untracked;
@@ -533,6 +539,51 @@ static int ios_child_is_helper( const char *name )
     return 0;
 }
 
+/* madeira-bcd round 668 (G2 S3; Enshrouded 9DE6YV A0BJFQ WF49CA): a game's crash handler ended it with exit code 42 after it had started
+ * ITSELF again as a crash uploader ("enshrouded.exe --upload-dump <file>"), which ended with 0. The file-name rule above cannot tell the
+ * uploader from the game (the same image), so BCD Dock's game-end watch took the uploader's clean exit for the game's last word and the
+ * session never ended. A child whose ARGUMENTS (never the program path) ask for a crash dump upload or report is a helper, and the
+ * process that started it is marked as one that started a crash reporter. Narrow on purpose: these exact argument words only. */
+static int ios_child_cmdline_reporter( const UNICODE_STRING *cmdline )
+{
+    static const char *const words[] = { "--upload-dump", "--uploaddump", "--crash-report", "--crashreport", "--crash-upload" };
+    char text[512];
+    unsigned i, n = 0, len, start = 0;
+    int quoted = 0;
+
+    if (!cmdline || !cmdline->Buffer) return 0;
+    len = cmdline->Length / sizeof(WCHAR);
+    /* skip the program token: a quoted path, or up to the first space */
+    if (len && cmdline->Buffer[0] == '"')
+    {
+        start = 1;
+        while (start < len && cmdline->Buffer[start] != '"') start++;
+        start++;
+    }
+    else
+        while (start < len && cmdline->Buffer[start] != ' ') start++;
+    for (i = start; i < len && n < sizeof(text) - 1; i++)
+    {
+        WCHAR c = cmdline->Buffer[i];
+        if (c == '"') { quoted = !quoted; continue; }
+        text[n++] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : (c >= 32 && c < 127) ? (char)c : '?';
+    }
+    text[n] = 0;
+    (void)quoted;
+    for (i = 0; i < ARRAY_SIZE(words); i++) if (strstr( text, words[i] )) return 1;
+    return 0;
+}
+
+static int ios_child_slot_helper( unsigned i )
+{
+    return ios_child_is_helper( ios_child_slots[i].name ) || ios_child_slots[i].reporter;
+}
+
+static int ios_child_ended_helper( unsigned at )
+{
+    return ios_child_is_helper( ios_child_ended[at].name ) || ios_child_ended[at].reporter;
+}
+
 /* The image path as the process was spawned (a Windows path), printable ASCII only, cut to IOS_CHILD_PATH - 1. Never logged:
  * BCD Dock's game-end watch reads it to tell where a program lives (Library.swift). */
 static void ios_child_path_text( char *out, const UNICODE_STRING *image )
@@ -547,11 +598,13 @@ static void ios_child_path_text( char *out, const UNICODE_STRING *image )
     out[n] = 0;
 }
 
-static int ios_child_slot_take( const UNICODE_STRING *image )
+static int ios_child_slot_take( const UNICODE_STRING *image, const UNICODE_STRING *cmdline )
 {
     char name[64];
     unsigned i, n = 0, start = 0, len = image->Length / sizeof(WCHAR);
-    int slot = -1;
+    int slot = -1, reporter = ios_child_cmdline_reporter( cmdline );
+    extern void *ios_jit_current_peb( void );   /* the PEB ios_child_slot_bind_peb keys the slots by */
+    void *parent = ios_jit_current_peb();
 
     for (i = 0; i < len; i++) if (image->Buffer[i] == '\\' || image->Buffer[i] == '/') start = i + 1;
     for (i = start; i < len && n < sizeof(name) - 1; i++)
@@ -569,12 +622,17 @@ static int ios_child_slot_take( const UNICODE_STRING *image )
         ios_child_slots[i].started = ios_child_now();
         ios_child_slots[i].noted = 0;
         ios_child_slots[i].gl = 0;
+        ios_child_slots[i].reporter = reporter;
+        ios_child_slots[i].started_reporter = 0;
         memcpy( ios_child_slots[i].name, name, n + 1 );
         ios_child_path_text( ios_child_slots[i].path, image );
         slot = i;
         break;
     }
     if (slot < 0) ios_child_untracked++;
+    if (reporter && parent)   /* round 668: the process that started the uploader is the one that crashed */
+        for (i = 0; i < IOS_CHILD_SLOTS; i++)
+            if (ios_child_slots[i].used && ios_child_slots[i].peb == parent) { ios_child_slots[i].started_reporter = 1; break; }
     pthread_mutex_unlock( &ios_child_lock );
     return slot;
 }
@@ -688,6 +746,8 @@ int ios_child_slot_note_exit( void *peb, int status )
             ios_child_ended[at].ended_at = now;
             ios_child_ended[at].status = status;
             ios_child_ended[at].gl = ios_child_slots[i].gl;
+            ios_child_ended[at].reporter = ios_child_slots[i].reporter;
+            ios_child_ended[at].started_reporter = ios_child_slots[i].started_reporter;
             ios_child_slots[i].noted = 1;
             noted = 1;
             break;
@@ -709,7 +769,7 @@ int madeira_live_game_children( char *buf, int len, double max_age )
     pthread_mutex_lock( &ios_child_lock );
     for (i = 0; i < IOS_CHILD_SLOTS; i++)
     {
-        if (!ios_child_slots[i].used || ios_child_slot_gone( i, now ) || ios_child_is_helper( ios_child_slots[i].name )) continue;
+        if (!ios_child_slots[i].used || ios_child_slot_gone( i, now ) || ios_child_slot_helper( i )) continue;
         if (max_age >= 0 && now - ios_child_slots[i].started > max_age) continue;
         count++;
         if (buf && len - used > 1)
@@ -747,7 +807,7 @@ int madeira_live_user_processes( char *buf, int len )
     for (i = 0; i < IOS_CHILD_SLOTS; i++)
     {
         if (!ios_child_slots[i].used || ios_child_slot_gone( i, now )) continue;
-        if (ios_child_is_helper( ios_child_slots[i].name ) || ios_child_is_system( ios_child_slots[i].name )) continue;
+        if (ios_child_slot_helper( i ) || ios_child_is_system( ios_child_slots[i].name )) continue;
         count++;
         if (buf && len - used > 1)
             used += snprintf( buf + used, len - used, "%s%s", used ? " " : "", ios_child_slots[i].name );
@@ -764,13 +824,34 @@ int madeira_live_user_processes( char *buf, int len )
     return count;
 }
 
+/* madeira-bcd (round 707, G1-S15): a session the player ended with "End the game now" (LibraryModel.endGameNow) can leave a game process
+ * that never exits (Hollow Knight's Mono shutdown wait). Nothing releases its slot, so the next session in the same app run would count it as
+ * running and the Dock's game-end watch could wait on it for good. A new session starts with no process of an earlier one: at its start
+ * (wine_process_start) every slot still counted as running is marked ended long ago and kept out of the ended ring (it never ended). A ghost
+ * whose boot thread returns later releases its slot as before; until then the slot stays taken (at most one of the 32 per forced end). */
+void madeira_child_table_new_session( void )
+{
+    unsigned i;
+    pthread_mutex_lock( &ios_child_lock );
+    for (i = 0; i < IOS_CHILD_SLOTS; i++)
+        if (ios_child_slots[i].used && !ios_child_slots[i].exited)
+        {
+            ios_child_slots[i].exited = 1;
+            ios_child_slots[i].exited_at = 0;   /* ios_child_slot_gone(): ended long ago */
+            ios_child_slots[i].noted = 1;       /* not in the ended ring: it never ended */
+        }
+    ios_child_untracked = 0;
+    pthread_mutex_unlock( &ios_child_lock );
+}
+
 /* madeira-bcd (round 579, BCD Dock): a text snapshot of this table for the library's game-end watch
  * (LibraryModel.watchDockGameEnd, DockGameEnd.swift): one line per process, fields separated by tabs, the image path last.
  *   R <helper> <seconds since start> <path>                              still runs
  *   E <helper> <status in hex> <seconds since the end> <seconds it lived> <path>   ended (the last IOS_CHILD_ENDED ends)
  *   U <count>                                                            spawns this table could not track
  *   T                                                                    the text was cut: the snapshot is incomplete
- * <helper> is 1 for a crash reporter or helper by the file-name rule above; where a program lives is judged by the
+ * <helper> is 1 for a crash reporter or helper by the file-name rule above (round 668: or by its command line); 4 is added for a
+ * process that started a crash uploader (it is the one that crashed: Enshrouded's exit code 42). Where a program lives is judged by the
  * library from its path. Returns the number of process lines. Paths go nowhere else (no log line carries them). */
 int madeira_child_report( char *buf, int len )
 {
@@ -785,7 +866,8 @@ int madeira_child_report( char *buf, int len )
     {
         int room = len - used - 4, n;   /* 4 bytes stay free for the cut mark */
         if (!ios_child_slots[i].used || ios_child_slots[i].exited) continue;   /* an ended one is in the ring */
-        n = room > 0 ? snprintf( buf + used, room, "R\t%d\t%.1f\t%s\n", ios_child_is_helper( ios_child_slots[i].name ),
+        n = room > 0 ? snprintf( buf + used, room, "R\t%d\t%.1f\t%s\n",
+                                 ios_child_slot_helper( i ) | (ios_child_slots[i].started_reporter ? 4 : 0),
                                  now - ios_child_slots[i].started, ios_child_slots[i].path ) : -1;
         if (n < 0 || n >= room) { cut = 1; break; }
         used += n; lines++;
@@ -795,7 +877,8 @@ int madeira_child_report( char *buf, int len )
     {
         int room = len - used - 4, n;
         unsigned at = i % IOS_CHILD_ENDED;
-        n = room > 0 ? snprintf( buf + used, room, "E\t%d\t%x\t%.1f\t%.1f\t%s\n", ios_child_is_helper( ios_child_ended[at].name ),
+        n = room > 0 ? snprintf( buf + used, room, "E\t%d\t%x\t%.1f\t%.1f\t%s\n",
+                                 ios_child_ended_helper( at ) | (ios_child_ended[at].started_reporter ? 4 : 0),
                                  (unsigned)ios_child_ended[at].status, now - ios_child_ended[at].ended_at,
                                  ios_child_ended[at].ended_at - ios_child_ended[at].started, ios_child_ended[at].path ) : -1;
         if (n < 0 || n >= room) { cut = 1; break; }
@@ -836,7 +919,7 @@ unsigned int madeira_child_ends_since( unsigned int after, char *buf, int len )
         int room = len - used, n;
         n = snprintf( buf + used, room, "%u\t%x\t%.1f\t%d\t%d\t%s\n", i, (unsigned int)ios_child_ended[at].status,
                       ios_child_ended[at].ended_at - ios_child_ended[at].started, ios_child_ended[at].gl ? 1 : 0,
-                      ios_child_is_helper( ios_child_ended[at].name ), ios_child_ended[at].path );
+                      ios_child_ended_helper( at ), ios_child_ended[at].path );
         if (n < 0 || n >= room) { buf[used] = 0; next = i; break; }   /* no room: this end and the rest next time */
         used += n;
     }
@@ -981,7 +1064,7 @@ static NTSTATUS spawn_process( const RTL_USER_PROCESS_PARAMETERS *params, int so
     args->argv = argv;
     args->argc = argc;
     args->pe_info = *pe_info;
-    args->slot = ios_child_slot_take( &params->ImagePathName );
+    args->slot = ios_child_slot_take( &params->ImagePathName, &params->CommandLine );
 
     if (winedebug) putenv( winedebug );
 
@@ -1526,6 +1609,31 @@ static int ea_cef_kind( const WCHAR *image, int image_len, const WCHAR *cl, int 
     return browser ? EA_BROWSER : EA_NOT_CEF;
 }
 
+/* madeira-bcd: a program's own Chromium (env.MADEIRA_CEF_POOL_IMAGES = <browser.exe>[,<helper.exe>...], ios_cef_images.h; set in the game's own file
+ * with env.MADEIRA_SC_PA_POOLS = 2).
+ *
+ * X-Plane 12 (build 670, send log MX3R0X): X-Plane.exe is Chromium Embedded's BROWSER process (libcef.dll and chrome_elf.dll in it, the browser's
+ * thread "CrBrowserMain" is its main thread) and starts cefclient.exe --type=gpu-process (and would start renderers and utility processes). It is the
+ * EA app's case (the kind function above): every Chromium process of this generation needs four 16 GB PartitionAlloc pools, the band has four slots
+ * (virtual_ios.c, "the EA app's Chromium"), so the browser takes them all and runs alone:
+ *   - the browser (the list's first program, started without --type=) gets Social Club's rewrite (sc_browser_cmdline): --single-process,
+ *     PartitionAllocBackupRefPtr off, V8 --jitless unless MADEIRA_JITLESS=0, --no-proxy-server unless it names a proxy, and env.MADEIRA_CEF_FLAGS
+ *     appended verbatim;
+ *   - a --type= child of any program of the list is refused: there is no slot for its pools.
+ * Whether this Chromium takes a switch from the process's command line is not known (cef_settings_t.command_line_args_disabled would drop them, as
+ * for upc.exe); the first start says: no "cefclient.exe --type=" start follows the "[cef-one] ... browser" line when it does, and the threads
+ * Chrome_InProcGpuThread and Chrome_InProcRendererThread appear ([thr-name]). A listed program with --type= is refused, a helper without it is left. */
+enum { CEF_ONE_NOT = 0, CEF_ONE_BROWSER = 1, CEF_ONE_CHILD = 2 };
+
+static int cef_one_kind( const char *list, const WCHAR *image, int image_len, const WCHAR *cl, int cl_len )
+{
+    int kind = (list && image_len > 0) ? ios_cef_listed_kind( list, image, (size_t)image_len ) : IOS_CEF_NOT;
+
+    if (kind == IOS_CEF_NOT) return CEF_ONE_NOT;
+    if (sc_switch_end( cl, cl_len, "--type=" ) >= 0) return CEF_ONE_CHILD;
+    return kind == IOS_CEF_BROWSER ? CEF_ONE_BROWSER : CEF_ONE_NOT;
+}
+
 /* madeira-bcd: env.MADEIRA_CHILD_ARGS = "<exe name> <arguments>" appends the
  * arguments to the command line of every started process whose image file is
  * <exe name> (any directory, ASCII case ignored). GTA V's PlayGTAV.exe starts
@@ -1536,16 +1644,29 @@ static int ea_cef_kind( const WCHAR *image, int image_len, const WCHAR *cl, int 
 static const char *child_extra_args( const char *spec, const WCHAR *image, int image_len )
 {
     char name[64];
-    int n = 0;
+    int n = 0, b, p = -1, i;
 
     if (!spec) return NULL;
     while (*spec == ' ') spec++;
-    while (spec[n] && spec[n] != ' ' && n < (int)sizeof(name) - 1)
-    {
-        char c = spec[n];
-        name[n++] = (c >= 'A' && c <= 'Z') ? c + 32 : c;
-    }
+    for (b = 0; spec[b] && spec[b] != ' ' && b < (int)sizeof(name) - 1; b++) {}   /* the name up to the first blank, as it always was */
+    /* madeira-bcd (round 707, agent G1 S7; Buckshot Roulette FEYMC1): a program whose file name has a blank ("Buckshot Roulette.exe
+     * --rendering-driver opengl3") could never match. The first ".exe" followed by a blank ends the name when a blank comes before it;
+     * when that ".exe" ends right at the first blank (every spec that works today: "GTA5_Enhanced.exe -scDebugLogging",
+     * "Battle.net.exe --in-process-gpu ...") p == b and the old rule stands. The scan starts at the first character, so a spec shorter
+     * than ".exe " is never read past its end. */
+    for (i = 0; spec[i] && i < (int)sizeof(name) - 1; i++)
+        if (i >= 4 && spec[i] == ' ' && spec[i - 4] == '.' && (spec[i - 3] | 32) == 'e' && (spec[i - 2] | 32) == 'x' && (spec[i - 1] | 32) == 'e')
+        {
+            p = i;
+            break;
+        }
+    n = p > b ? p : b;
     if (!n || (spec[n] && spec[n] != ' ')) return NULL;
+    for (i = 0; i < n; i++)
+    {
+        char c = spec[i];
+        name[i] = (c >= 'A' && c <= 'Z') ? c + 32 : c;
+    }
     name[n] = 0;
     spec += n;
     while (*spec == ' ') spec++;
@@ -1858,6 +1979,69 @@ static int sc_browser_cmdline( const WCHAR *cl, int cl_len, int jitless, const c
             *how |= SC_JITLESS_MERGED;
         }
         *how |= SC_EXTRA_ADDED;
+    }
+    out[o] = 0;
+    return o;
+}
+
+/* madeira-bcd: Ubisoft Connect's Chromium (on unless env.MADEIRA_UBI_CEF = 0), like Steam's and Social Club's models.
+ *
+ * upc.exe is CEF 135's BROWSER process (32-bit libcef.dll, no --type=); it starts UplayWebCore.exe --type=gpu-process,
+ * --type=utility (NetworkService, StorageService, the component Unzipper, ProcessorMetrics) and --type=renderer children,
+ * one per browser view. Every 32-bit process needs a 4 GB guest window and the session has seven, so unlike Steam's
+ * webhelper, Social Club's helper and the EA app, which run --single-process, this browser keeps its helpers (a refused
+ * helper makes Chromium abort: "GPU process isn't usable"; --single-process stops in a fatal mojo CHECK in this CEF) and
+ * only gets Chromium's process-count switches:
+ *   --in-process-gpu                  no GPU process (also none for the DX12/Vulkan info collection)
+ *   --disable-site-isolation-trials   with --renderer-process-limit=1: one renderer process for every view
+ *   --renderer-process-limit=1
+ *   --js-flags=--jitless              V8 without JIT (unless MADEIRA_JITLESS=0); the browser passes it to its renderers
+ *   --disable-component-update        no Unzipper utility retried every second
+ * A switch the command line already carries is left as it is. Ubisoft's libcef.dll drops the browser's whole command line
+ * when its cef_settings_t.command_line_args_disabled is set; virtual_ios.c ios_ubi_cef_patch keeps it for the libcef.dll
+ * builds it knows. A command line with a bare "--" is not touched (Chromium stops reading switches there). */
+enum { UBI_NOT_CEF = 0, UBI_BROWSER = 1, UBI_HELPER = 2 };
+enum { UBI_IN_PROCESS_GPU = 1, UBI_SITE_ISOLATION = 2, UBI_RENDERER_LIMIT = 4, UBI_NO_COMPONENT_UPDATE = 8,
+       UBI_JITLESS_ADDED = 16, UBI_OWN_JS_FLAGS = 32 };
+
+/* upc.exe without --type= is the browser (also `upc.exe ... -upc_game_starter`, a full CEF browser of its own);
+ * UplayWebCore.exe, or upc.exe with --type=, is a helper, left alone. */
+static int ubi_cef_kind( const WCHAR *image, int image_len, const WCHAR *cl, int cl_len )
+{
+    if (ios_image_name_is( image, image_len, "uplaywebcore.exe" )) return UBI_HELPER;
+    if (!ios_image_name_is( image, image_len, "upc.exe" )) return UBI_NOT_CEF;
+    return sc_switch_end( cl, cl_len, "--type=" ) >= 0 ? UBI_HELPER : UBI_BROWSER;
+}
+
+/* The browser's new command line, written to `out` (`cap` WCHARs with the NUL): `cl` with each missing switch of the list
+ * above appended. Returns the length and the UBI_* bits in *how, -1 when `cap` is too small, -2 when `cl` has a bare "--". */
+static int ubi_cef_cmdline( const WCHAR *cl, int cl_len, int jitless, WCHAR *out, int cap, int *how )
+{
+    static const struct { const char *sw, *add; int bit; } list[] = {
+        { "--in-process-gpu",               " --in-process-gpu",               UBI_IN_PROCESS_GPU },
+        { "--disable-site-isolation-trials", " --disable-site-isolation-trials", UBI_SITE_ISOLATION },
+        { "--renderer-process-limit=",      " --renderer-process-limit=1",     UBI_RENDERER_LIMIT },
+        { "--disable-component-update",     " --disable-component-update",     UBI_NO_COMPONENT_UPDATE },
+    };
+    int o = 0, k, i;
+    const char *add;
+
+    *how = 0;
+    if (cl_len < 0) return -1;
+    if (sc_switch_end( cl, cl_len, "--" ) >= 0) return -2;
+    if (cap < cl_len + 1 + 140 + 24) return -1;
+    for (k = 0; k < cl_len; k++) out[o++] = cl[k];
+    for (i = 0; i < (int)(sizeof(list) / sizeof(list[0])); i++)
+    {
+        if (sc_switch_end( cl, cl_len, list[i].sw ) >= 0) continue;
+        for (add = list[i].add; *add; add++) out[o++] = (WCHAR)*add;
+        *how |= list[i].bit;
+    }
+    if (sc_switch_end( cl, cl_len, "--js-flags=" ) >= 0) *how |= UBI_OWN_JS_FLAGS;
+    else if (jitless)
+    {
+        for (add = " --js-flags=--jitless"; *add; add++) out[o++] = (WCHAR)*add;
+        *how |= UBI_JITLESS_ADDED;
     }
     out[o] = 0;
     return o;
@@ -2504,6 +2688,48 @@ NTSTATUS WINAPI NtCreateUserProcess( HANDLE *process_handle_ptr, HANDLE *thread_
         return STATUS_ACCESS_DENIED;
     }
 
+    /* madeira-bcd: Ubisoft Connect's Chromium -- see ubi_cef_kind. env.MADEIRA_UBI_CEF = 0 turns it off. After the conhost
+     * gate, outside the MADEIRA_CHILD_ARGS span that tests/host/check-child-args-crashpad.py compiles. */
+    {
+        const char *ubi = getenv( "MADEIRA_UBI_CEF" );
+        int kind = !(ubi && ubi[0] == '0' && !ubi[1])
+                 ? ubi_cef_kind( params->ImagePathName.Buffer, params->ImagePathName.Length / sizeof(WCHAR),
+                                 params->CommandLine.Buffer, params->CommandLine.Length / sizeof(WCHAR) )
+                 : UBI_NOT_CEF;
+        if (kind == UBI_BROWSER)
+        {
+            const char *jl = getenv( "MADEIRA_JITLESS" );
+            int cl_len = params->CommandLine.Length / sizeof(WCHAR), how = 0, o = -1, cap = cl_len + 200;
+            WCHAR *nbuf = malloc( cap * sizeof(WCHAR) );   /* leaks once per launch, as above */
+
+            if (nbuf) o = ubi_cef_cmdline( params->CommandLine.Buffer, cl_len, !(jl && jl[0] == '0'), nbuf, cap, &how );
+            if (o >= 0)
+            {
+                char tail[136];
+
+                params->CommandLine.Buffer = nbuf;
+                params->CommandLine.Length = o * sizeof(WCHAR);
+                params->CommandLine.MaximumLength = params->CommandLine.Length + sizeof(WCHAR);
+                ios_cmdline_tail( nbuf, o, tail );
+                dprintf( 2, "[ubi-cef] upc.exe browser: appended%s%s%s%s; V8 %s (a switch the command line had stays as it was; "
+                            "its helpers are not refused)\n",
+                         (how & UBI_IN_PROCESS_GPU) ? " --in-process-gpu" : "",
+                         (how & UBI_SITE_ISOLATION) ? " --disable-site-isolation-trials" : "",
+                         (how & UBI_RENDERER_LIMIT) ? " --renderer-process-limit=1" : "",
+                         (how & UBI_NO_COMPONENT_UPDATE) ? " --disable-component-update" : "",
+                         (how & UBI_JITLESS_ADDED) ? "--jitless (MADEIRA_JITLESS=0 turns it off)"
+                         : (how & UBI_OWN_JS_FLAGS) ? "flags left as the command line has them" : "JIT (MADEIRA_JITLESS=0)" );
+                dprintf( 2, "[ubi-cef] cmdline-tail: ...%s\n", tail );
+            }
+            else
+            {
+                free( nbuf );
+                dprintf( 2, "[ubi-cef] upc.exe browser: command line NOT rewritten (%s) -- it runs with Chromium's defaults\n",
+                         o == -2 ? "it has a bare --" : "no memory or room" );
+            }
+        }
+    }
+
     /* madeira-bcd: a console's conhost.exe starts without a window (see
      * console_headless_cmdline); env.MADEIRA_CONSOLE_WINDOW=1 keeps it, as
      * does an interactive cmd.exe (Start Menu > Command Prompt, or cmd /k). */
@@ -2675,6 +2901,72 @@ NTSTATUS WINAPI NtCreateUserProcess( HANDLE *process_handle_ptr, HANDLE *thread_
                     dprintf( 2, "[ea-cef] EADesktop.exe browser: command line NOT rewritten "
                                 "(no memory) -- it runs multi-process\n" );
                 }
+            }
+        }
+    }
+
+    /* madeira-bcd: a program's own Chromium (X-Plane 12) -- see cef_one_kind. Nothing below is read unless env.MADEIRA_CEF_POOL_IMAGES is set. */
+    {
+        const char *list = getenv( "MADEIRA_CEF_POOL_IMAGES" );
+        const char *names[IOS_CEF_IMAGES_MAX];
+        size_t name_len[IOS_CEF_IMAGES_MAX];
+        int kind = CEF_ONE_NOT;
+
+        if (list && list[0] && ios_cef_list_parse( list, names, name_len ) <= 0)
+        {
+            static int bad_said;
+            if (!bad_said++)
+                dprintf( 2, "[cef-one] env.MADEIRA_CEF_POOL_IMAGES is not a list of 1 to %d program names (letters, digits, . _ - and .exe at the "
+                            "end, separated by commas): no program is taken from it\n", IOS_CEF_IMAGES_MAX );
+            list = NULL;
+        }
+        if (list && list[0])
+            kind = cef_one_kind( list, params->ImagePathName.Buffer, params->ImagePathName.Length / sizeof(WCHAR),
+                                 params->CommandLine.Buffer, params->CommandLine.Length / sizeof(WCHAR) );
+        if (kind == CEF_ONE_CHILD)
+        {
+            dprintf( 2, "[cef-one] REFUSING a --type= child of the Chromium of %s (%s): its browser runs --single-process, one Chromium process "
+                        "is all the address space holds (a start of this program after the \"browser\" line means the browser's command line "
+                        "did not take --single-process; env.MADEIRA_CEF_POOL_IMAGES unset allows it)\n", list, debugstr_us( &params->ImagePathName ) );
+            return STATUS_ACCESS_DENIED;
+        }
+        if (kind == CEF_ONE_BROWSER)
+        {
+            const char *jl = getenv( "MADEIRA_JITLESS" );
+            const char *extra = getenv( "MADEIRA_CEF_FLAGS" );
+            int cl_len = params->CommandLine.Length / sizeof(WCHAR), how = 0, o = -1;
+            int cap = cl_len + 160 + (extra ? (int)strlen( extra ) : 0);
+            WCHAR *nbuf = malloc( cap * sizeof(WCHAR) );   /* leaks once per launch, as above */
+
+            if (nbuf)
+                o = sc_browser_cmdline( params->CommandLine.Buffer, cl_len, !(jl && jl[0] == '0'), extra, nbuf, cap, &how );
+            if (o >= 0)
+            {
+                char tail[136];
+
+                params->CommandLine.Buffer = nbuf;
+                params->CommandLine.Length = o * sizeof(WCHAR);
+                params->CommandLine.MaximumLength = params->CommandLine.Length + sizeof(WCHAR);
+                ios_cmdline_tail( nbuf, o, tail );
+                dprintf( 2, "[cef-one] %s browser (env.MADEIRA_CEF_POOL_IMAGES=%s): %s; BackupRefPtr off (%s); V8 %s; %s; "
+                            "MADEIRA_CEF_FLAGS %s\n", debugstr_us( &params->ImagePathName ), list,
+                         (how & SC_SINGLE_ADDED) ? "--single-process added" : "already --single-process",
+                         (how & SC_BRP_SPLICED) ? "spliced into its --disable-features list"
+                                                : "new --disable-features switch",
+                         (how & SC_JITLESS_ADDED) ? "--jitless (MADEIRA_JITLESS=0 turns it off)"
+                         : (how & SC_JITLESS_MERGED) ? "--jitless put first in MADEIRA_CEF_FLAGS' --js-flags "
+                                                       "(Chromium keeps only the last one)"
+                         : (how & SC_OWN_JS_FLAGS) ? "flags left as the program set them"
+                                                   : "JIT (MADEIRA_JITLESS=0)",
+                         (how & SC_NOPROXY_ADDED) ? "--no-proxy-server added" : "its own proxy switch kept",
+                         (how & SC_EXTRA_ADDED) ? "appended" : "unset" );
+                dprintf( 2, "[cef-one] cmdline-tail: ...%s\n", tail );
+            }
+            else
+            {
+                free( nbuf );
+                dprintf( 2, "[cef-one] %s browser: command line NOT rewritten (no memory) -- it runs multi-process\n",
+                         debugstr_us( &params->ImagePathName ) );
             }
         }
     }
@@ -4028,6 +4320,27 @@ static char ios_t32_call_kind( uint64_t win, uint32_t v )
     return ' ';
 }
 
+/* Night round 2026-11-11 (agents G8 S4 and D S16; Resident Evil 5 FG7VCN, NMC748, FT2NRC: the game's protected layer ends the process itself, exit code 0x5732d0f or
+ * 91-92 million, from re5dx9.exe+0x16ca584 / a 32-bit anonymous page, no fault, so the fault dump never runs): the guest CODE at the exit. Rows of 32 bytes, "[term-code]",
+ * through the fault-safe reader; unreadable bytes are printed as "??". */
+static void ios_t32_code_rows( uint64_t win, const char *what, uint32_t at, unsigned before, unsigned after )
+{
+    unsigned off, len = before + after, k;
+    uint32_t from = at - before;
+
+    if (at < before) return;
+    for (off = 0; off < len; off += 32)
+    {
+        uint8_t b[32];
+        char hex[32 * 3 + 1];
+        unsigned n = len - off < 32 ? len - off : 32;
+
+        if (!ios_t32_read( win + from + off, b, n )) { snprintf( hex, sizeof(hex), "??" ); }
+        else for (k = 0; k < n; k++) snprintf( hex + k * 3, 4, "%02x ", b[k] );
+        dprintf( 2, "[term-code] %s %+d: %s\n", what, (int)off - (int)before, hex );
+    }
+}
+
 void ios_wow32_stack_dump( const char *tag )
 {
     extern void *get_cpu_area( USHORT machine );
@@ -4069,6 +4382,48 @@ void ios_wow32_stack_dump( const char *tag )
         shown++;
     }
     dprintf( 2, "[term-stack] 32-bit %s: %u of 256 stack dwords read, %u return address(es)\n", tag, ndw, shown );
+    /* the code at the exit, with env.MADEIRA_X86_FAULT_DUMP = 1 (the row of the game carries it already): 64 bytes at EIP (the return address of the system call's
+     * stub lies in ntdll; in D-S16's log EIP was a 32-bit anonymous page), and 192 bytes before and 32 after the first return address of the program's own image
+     * (the first module of the PEB32 list): the check that ended the process. Three times a process at most. */
+    {
+        extern int ios_x86_fault_switch( void );
+        static volatile int code_n;
+
+        if (ios_x86_fault_switch() && __sync_add_and_fetch( &code_n, 1 ) <= 3)
+        {
+            const struct ios_t32_mod *m = NULL;
+            uint32_t eip = (uint32_t)c->Eip, mret = 0;
+
+            for (k = 0; k < nmods; k++) if (eip >= mods[k].base && eip - mods[k].base < mods[k].size) { m = &mods[k]; break; }
+            dprintf( 2, "[term-code] 32-bit %s: EIP 0x%08x (%s+0x%x); EAX=%08x ECX=%08x EDX=%08x ESI=%08x EDI=%08x; %u modules (MADEIRA_X86_FAULT_DUMP)\n", tag, eip,
+                     m ? m->name : "no module (an anonymous page)", m ? eip - m->base : 0, (unsigned)c->Eax, (unsigned)c->Ecx, (unsigned)c->Edx, (unsigned)c->Esi,
+                     (unsigned)c->Edi, nmods );
+            ios_t32_code_rows( win, "at EIP", eip, 0, 64 );
+            for (i = 0; i < ndw && nmods && !mret; i++)
+                if (stack[i] >= mods[0].base && stack[i] - mods[0].base < mods[0].size && ios_t32_call_kind( win, stack[i] ) != ' ') mret = stack[i];
+            if (mret)
+            {
+                dprintf( 2, "[term-code] first return address of the program's image %s: 0x%08x (%s+0x%x), 192 bytes before and 32 after\n", mods[0].name, mret, mods[0].name,
+                         mret - mods[0].base );
+                ios_t32_code_rows( win, "ret", mret, 192, 32 );
+            }
+            else dprintf( 2, "[term-code] no return address of the program's image on the first %u stack dwords\n", ndw );
+        }
+    }
+}
+#endif
+
+#ifdef WINE_IOS
+/* madeira-bcd kill-reap (env.MADEIRA_KILL_REAP = 1; default off): a Windows process that ANOTHER process ends with
+ * NtTerminateProcess( its handle ) never runs process_exit_wrapper (the server's SIGQUIT does not arrive on iOS and its threads
+ * end in abort_thread), so its FEX code buffers, guest window, fd cache and child-table slot stayed allocated for the rest of the
+ * session; on Windows they are freed. With the switch the caller runs, after the server accepted the kill, the teardown the storm
+ * guard already runs for a child ended from outside (ios_end_child_process_async). Read at each such call. */
+static int ios_kill_reap_enabled(void)
+{
+    const char *e = getenv( "MADEIRA_KILL_REAP" );
+
+    return e && e[0] == '1' && !e[1];
 }
 #endif
 
@@ -4109,6 +4464,9 @@ NTSTATUS WINAPI NtTerminateProcess( HANDLE handle, LONG exit_code )
 {
     unsigned int ret;
     BOOL self;
+#ifdef WINE_IOS
+    void *reap_peb = NULL;   /* madeira-bcd kill-reap: the PEB of the process this call ends from outside */
+#endif
 
 #ifdef WINE_IOS
     if (!handle) ios_exiting_record( NtCurrentTeb()->Peb, exit_code );   /* madeira-bcd (round 630): see ios_exiting_status */
@@ -4341,6 +4699,14 @@ NTSTATUS WINAPI NtTerminateProcess( HANDLE handle, LONG exit_code )
         /* noreturn */
     }
 #endif
+#ifdef WINE_IOS
+    if (handle && handle != NtCurrentProcess() && ios_kill_reap_enabled())
+    {   /* madeira-bcd kill-reap: ask the server who it is BEFORE it dies */
+        PROCESS_BASIC_INFORMATION pbi;
+
+        if (!NtQueryInformationProcess( handle, ProcessBasicInformation, &pbi, sizeof(pbi), NULL )) reap_peb = pbi.PebBaseAddress;
+    }
+#endif
     SERVER_START_REQ( terminate_process )
     {
         req->handle    = wine_server_obj_handle( handle );
@@ -4349,6 +4715,18 @@ NTSTATUS WINAPI NtTerminateProcess( HANDLE handle, LONG exit_code )
         self = reply->self;
     }
     SERVER_END_REQ;
+#ifdef WINE_IOS
+    if (reap_peb && !ret && !self && reap_peb != NtCurrentTeb()->Peb)
+    {   /* madeira-bcd kill-reap: release what the ended process held, as its exit would have (a live child only: the call
+         * claims it, so a racing exit is not torn down twice; never the owner of the fixed-base image) */
+        extern int ios_exe_win_owned_by( void *peb );
+        extern int ios_end_child_process_async( void *peb, int status );
+
+        if (!ios_exe_win_owned_by( reap_peb ) && ios_end_child_process_async( reap_peb, (int)exit_code ))
+            dprintf( 2, "[kill-reap] madeira-bcd: process peb=%p ended by another process (exit code 0x%x): its code buffers, "
+                        "window and handles are released as an exit would\n", reap_peb, (unsigned int)exit_code );
+    }
+#endif
     if (self)
     {
 #ifdef WINE_IOS
@@ -4470,6 +4848,23 @@ NTSTATUS WINAPI NtQueryInformationProcess( HANDLE handle, PROCESSINFOCLASS class
     ULONG len = 0;
 
     TRACE( "(%p,0x%08x,%p,0x%08x,%p)\n", handle, class, info, size, ret_len );
+
+    /* madeira-bcd (build 663; tools/patch-wine-kernel32-usd-direct.py): BCD's private class 1011, the host address where
+     * KUSER_SHARED_DATA really is (0 while it is not mapped yet). The 64-bit kernel32's GetTickCount and GetTickCount64 ask once
+     * and read the page there: at 0x7ffe0000, below iOS's 4 GB floor, every read was a Mach exception that the sub-floor service
+     * answered from this same page (RDR2: about 20,000 a second). The calling process only. Outside the switch: 1011 is no
+     * member of PROCESSINFOCLASS. */
+    if (class == (PROCESSINFOCLASS)1011)
+    {
+        extern unsigned long long ios_get_real_usd(void);
+
+        if (size != sizeof(ULONG_PTR)) return STATUS_INFO_LENGTH_MISMATCH;
+        if (handle != GetCurrentProcess()) return STATUS_INVALID_PARAMETER;
+        if (!info) return STATUS_ACCESS_VIOLATION;
+        *(ULONG_PTR *)info = (ULONG_PTR)ios_get_real_usd();
+        if (ret_len) *ret_len = sizeof(ULONG_PTR);
+        return STATUS_SUCCESS;
+    }
 
     switch (class)
     {
@@ -5180,7 +5575,11 @@ NTSTATUS WINAPI NtSetInformationProcess( HANDLE handle, PROCESSINFOCLASS class, 
         break;
 
     case ProcessExecuteFlags:
-        if ((is_win64 && !is_wow64()) || size != sizeof(ULONG)) return STATUS_INVALID_PARAMETER;
+        /* dep-caller (upstream Madeira pull request #615, Russell Barton, 6cfcc828): only a WoW64 process has DEP options, as on
+         * Windows. is_wow64() answers for the session once any 32-bit pseudo-process has booted, so it would let a 64-bit caller
+         * through, and virtual_set_force_exec, finding no guest window for it, would re-protect every view of the session (Far Cry 4
+         * loading bink2w64.dll, which lacks NX_COMPAT, beside Ubisoft Connect's 32-bit processes). The calling thread's own TEB decides. */
+        if ((is_win64 && !NtCurrentTeb()->WowTebOffset) || size != sizeof(ULONG)) return STATUS_INVALID_PARAMETER;
         if (execute_flags & MEM_EXECUTE_OPTION_PERMANENT) return STATUS_ACCESS_DENIED;
         else
         {

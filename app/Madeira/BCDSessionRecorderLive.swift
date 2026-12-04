@@ -26,6 +26,7 @@ enum BCDSessionRecorder {
     /// LibraryModel.init: a marker from the run before says that session never came back; Send Log's comment box learns to offer a screenshot.
     static func appStarted() {
         onMain {
+            BCDBrkTrail.context = { StikJITHelper.brkTrailContext() }   // night round 2026-11-11 (M7): the JIT method, attach age, LiveContainer and iOS in every record
             BCDScreenshotLive.install()
             BCDPerfTraceSend.install()   // round 604: the comment box tells that a performance trace goes with a log
             BCDDebugRunLive.shared.appStarted()   // round 604: a guided debug run that was open when BCD closed (before the crash question below)
@@ -75,6 +76,9 @@ enum BCDBrkTrail {
     static var url: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("jit-brk-last.txt")
     private static let lock = NSLock()
     private static var began = 0.0   // systemUptime of the open request
+    /// Night round 2026-11-11 (M7, A2 S1 / G10 S10 / A4 S3): more fields for the record (method, attach age and source, LiveContainer, iOS, footprint), set by the
+    /// app at start (appStarted); they come last, after `avail=`, so a reader of the older format is unharmed. Empty adds nothing.
+    static var context: () -> String = { "" }
 
     /// `site`: the caller's line in StikJITHelper.swift; `attempt`: the pool loop's try (nil elsewhere); `region`: which of the pool's
     /// regions the request is for (round 630, agent A1 S19: A the pool, A-single its split's replacement, B the second region and B-mid
@@ -86,8 +90,9 @@ enum BCDBrkTrail {
         began = info.systemUptime
         let line = "begin site=L\(site) region=\(region) size=\(size >> 20)MB attempt=\(attempt.map(String.init) ?? "-") uptime=\(String(format: "%.1f", began)) "
             + "wall=\(Int(Date().timeIntervalSince1970)) thermal=\(info.thermalState.rawValue) lpm=\(info.isLowPowerModeEnabled ? 1 : 0) "
-            + "avail=\(os_proc_available_memory() >> 20)MB\n"
-        write(line, to: url, fresh: true)   // the file holds the last request only
+            + "avail=\(os_proc_available_memory() >> 20)MB"
+        let extra = context()
+        write(line + (extra.isEmpty ? "" : " " + extra) + "\n", to: url, fresh: true)   // the file holds the last request only
     }
 
     static func end() {
@@ -133,6 +138,8 @@ func winiosPhase(_ name: String) {
 
     private var started: Date?
     private var entry: LibraryEntry?
+    /// The app's count of frames made (bcd_frame_made_count) when the session began.
+    private var madeAtStart: UInt64 = 0
     private var thermalPeak = 0
     private var lowPowerSeen = false
     private var observers: [NSObjectProtocol] = []
@@ -149,6 +156,7 @@ func winiosPhase(_ name: String) {
         self.entry = entry
         started = Date()
         bcd_frame_stats_begin()
+        madeAtStart = bcd_frame_made_count()
         let process = ProcessInfo.processInfo
         thermalPeak = BCDHUDLive.thermalLevel(process.thermalState)
         lowPowerSeen = process.isLowPowerModeEnabled
@@ -223,6 +231,8 @@ func winiosPhase(_ name: String) {
         out.worstMs = Double(frames.worst_us) / 1000
         out.stalls = frames.stalls
         out.stallSeconds = Double(frames.stall_us) / 1e6
+        let made = bcd_frame_made_count()
+        out.made = made >= madeAtStart ? made - madeAtStart : 0
         if let memory = BCDHUDLive.memory() {
             out.peakMB = max(memory.peakMB, memory.footprintMB)
             out.limitMB = memory.availableMB > 0 ? memory.footprintMB + memory.availableMB : nil
@@ -273,12 +283,11 @@ func winiosPhase(_ name: String) {
 
     func recoverUnfinished() {
         let phase = BCDStartPhase.take()   // read and removed here; the [session] line below names it when a marker is found
-        // madeira-bcd (round 624, agent N S16; 0ZHPYJ): "pool-alloc-begin" is written before the JIT memory request and "pool-ready" as soon
-        // as it returns, failed or not; a run whose last phase is the first never came back from it (the process is stopped while the
-        // debugger serves it). Said once, with or without a marker (the question may be turned off).
+        // madeira-bcd 2026-11-29 (M908P4): this phase spans the debugger requests, mapping and pool setup.
+        // Even when an earlier request answered, the app can still stop before pool-ready. Report the phase once.
         if let phase, phase.name == "pool-alloc-begin", Date().timeIntervalSince1970 - phase.at < 86400 {
-            LogStore.shared.log("[jit-pool] the last run ended inside the JIT memory request (\(max(0, Int(Date().timeIntervalSince1970 - phase.at)) / 60) min ago); told once")
-            MemoryRightsNotice.shared.lastStartStoppedInPoolRequest()
+            LogStore.shared.log("[jit-pool] the last run ended during JIT pool setup (\(max(0, Int(Date().timeIntervalSince1970 - phase.at)) / 60) min ago); told once")
+            MemoryRightsNotice.shared.lastStartStoppedDuringPoolSetup()
         }
         guard let url = Self.markerURL, let data = try? Data(contentsOf: url) else { return }
         // One question per session, whatever the answer: the marker goes now.
@@ -311,6 +320,7 @@ func winiosPhase(_ name: String) {
         let lines = BCDPrevTail.lines(data, offset: from)
         LogStore.shared.log("[prev-tail] the last \(lines.count) line(s) of the previous run's log (\(url.lastPathComponent)), scrubbed:")
         for line in lines { LogStore.shared.log("[prev-tail] " + LogUploadCore.scrub(line)) }
+        if let end = BCDPrevTail.endLine(data) { LogStore.shared.log(LogUploadCore.scrub(end)) }   // round 660 (M036): how it ended, in one line
     }
 
     /// The session's log after a restart: a logs/ link named after the game (preferred, the intake files it by that name), or the rotated
@@ -368,7 +378,7 @@ func winiosPhase(_ name: String) {
 
     /// The root screen's controller when nothing is presented over it.
     static func presenter() -> UIViewController? {   // not private: the debug run's question (BCDHelpLive.swift) uses it
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scenes = UIApplication.shared.bcdAppScenes
         let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
         guard let root = scene?.keyWindow?.rootViewController, root.presentedViewController == nil else { return nil }
         return root
@@ -412,7 +422,7 @@ func winiosPhase(_ name: String) {
     }
 
     private static func topAnywhere() -> UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scenes = UIApplication.shared.bcdAppScenes
         var top = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.keyWindow?.rootViewController
         while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
         return top

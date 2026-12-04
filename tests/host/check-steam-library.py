@@ -4,6 +4,10 @@
 # Madeira Converter Exception: see LICENSE-EXCEPTION.md
 # Portions copyright 2026 ft7t8drgwf-wq and wamei: code taken from https://github.com/willfaust/Madeira (pull requests #381 and #490)
 # under GPL-3.0-or-later and modified for BCD in October and November 2026. See THIRD-PARTY-NOTICES.md.
+# Portions copyright 2026 intraducine and David Brookes: code taken from https://github.com/willfaust/Madeira (pull request #464)
+# under GPL-3.0-or-later and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
+# Portions copyright 2026 Bogdan Seniuc: code taken from https://github.com/thebcd69/bcd-games (pull request #55 by bogsen)
+# under GPL-3.0-or-later with the Madeira Converter Exception and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 """Host checks for the owned Steam library and downloads (docs/STEAM_LIBRARY.md).
 
 Never contacts Steam. It needs swiftc (Linux), cc, python3 with `cryptography`
@@ -124,6 +128,13 @@ for path in ['SteamOwnedLibrary.swift', 'SteamGames.swift', 'SteamInstall.swift'
         if path == 'SwiftSteam/Core/SteamSession.swift' and word == 'refreshToken':
             continue  # it logs on with the token SteamSignIn hands out
         if path == 'SteamGames.swift' and word == 'UserDefaults':
+            continue
+        if path == 'SteamOwnedLibrary.swift' and word == 'UserDefaults':
+            uses = [line.strip() for line in text.splitlines() if 'UserDefaults' in line]
+            require(uses == [
+                'private var targets: [Int: String] = (UserDefaults.standard.dictionary(forKey: "steam-install-targets") as? [String: String] ?? [:])',
+                'UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: targets.map { (String($0.key), $0.value) }), forKey: Self.targetsKey)'],
+                'UserDefaults holds only install destinations, never sign-in tokens')
             continue
         require(word not in text, f'{path}: no {word} (sign-in tokens stay in SteamSignIn)')
 require('SteamSignIn.credentialsForDock()' in sources['SwiftSteam/Core/SteamSession.swift'],
@@ -630,15 +641,19 @@ size_t compression_decode_buffer(uint8_t *dst, size_t dst_size, const uint8_t *s
 DECODERS_H = '#include "{app}/SwiftSteam/lzma_shim.h"\n'
 
 STUBS = r'''
+enum ExternalDrives { static var steamLibraries: [String] { [] } }
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
 
 nonisolated(unsafe) var loggedEvents: [String] = []
+let loggedEventsLock = NSLock()
 enum SteamLog {
     static func trace(_ m: @autoclosure () -> String) {}
-    static func event(_ m: String) { loggedEvents.append(m) }
+    // The app's SteamLog.event goes to LogStore, which locks; the depot install logs from several tasks at once (M5 Max,
+    // build 674: an unlocked append here was a heap-use-after-free under AddressSanitizer in the "lan-partial" phase).
+    static func event(_ m: String) { loggedEventsLock.lock(); loggedEvents.append(m); loggedEventsLock.unlock() }
 }
 enum MemoryRights { static let lacking = false }   // round 624 (agent N S13): MadeiraDock's result-46 words read it; the install has the limit here
 enum SteamSignIn {
@@ -651,9 +666,18 @@ enum MadeiraConfig {
     @discardableResult static func set(_ key: String, _ value: String?) -> Bool { configValues[key] = value; return true }
 }
 enum SteamRuntimeFiles {
+    // night round 2026-11-11 (W-DOCK M11): MadeiraDock.validate asks the client files' build; the stand-in calls every client supported
+    enum ClientStatus: Equatable { case missing, supported, unsupported(sha: String) }
+    static func clientStatus(drive: URL) -> ClientStatus {
+        FileManager.default.fileExists(atPath: drive.appendingPathComponent(relativeRoot).appendingPathComponent("steamclient64.dll").path) ? .supported : .missing
+    }
+    static let supportedClientSHA256: Set<String> = []
+    static func unsupportedClientWords(sha: String) -> String { "unsupported \(sha)" }
     static let relativeRoot = "RELATIVE_ROOT"
     static let windowsRoot = "C:\\Program Files (x86)\\Steam"
 }
+// round 669 (Porthole 1.3.1): reason() names a Steam Cloud file that did not check out
+enum SteamCloudTransfer { struct FetchError: Error { let kind: String; let detail: String } }
 enum SteamOwnedLibrary {
     REASON
 }
@@ -943,6 +967,26 @@ func packageBuffer(apps: [UInt32], depots: [UInt32]) -> Data {
     require(events == ["logoff-sent", "socket-closed", "sign-in-transfer-written"],
             "a Dock start during a session's close waits for that close: \(events)")
     gate.releaseDock(); gate.reopen(sessionRunning: false)
+    // Branch steam-client (2026-11-21, M1): a Steam for Windows session holds the account the same way, with a hold of its own: Valve's
+    // client signs in in its own window some time after the session began.
+    events.removeAll()
+    await gate.holdForDesktopClient()
+    require(events == ["logoff-sent", "socket-closed"] && gate.heldForDesktopClient && !gate.heldForDock && !gate.open,
+            "Steam for Windows: the app's connection logs off and its socket closes before the session starts: \(events)")
+    require(!gate.reopen(sessionRunning: false) && !events.contains("reopened"),
+            "while a Steam for Windows session holds the account the connection stays closed (no session seen yet)")
+    gate.releaseDock()
+    require(!gate.reopen(sessionRunning: false), "a Dock release does not free a Steam for Windows hold")
+    gate.releaseDesktopClient()
+    require(!gate.reopen(sessionRunning: true) && !events.contains("reopened"), "the Steam for Windows session still runs: still closed")
+    require(gate.reopen(sessionRunning: false) && events.last == "reopened" && gate.open && !gate.heldForDesktopClient,
+            "the Steam for Windows session ended: the connection may come back")
+    // Both holds at once never happen (one session a run), but neither release frees the other's.
+    await gate.holdForDock()
+    await gate.holdForDesktopClient()
+    gate.releaseDesktopClient()
+    require(!gate.reopen(sessionRunning: false), "a Steam for Windows release does not free a Dock hold")
+    gate.releaseDock(); gate.reopen(sessionRunning: false)
     // Round 630 (agent A1 S17): a bounded wait answers true for work that ends in time, false for work that does not, and lets it go on.
     @MainActor final class Flag { var on = false }
     let finished = Flag()
@@ -966,7 +1010,7 @@ func packageBuffer(apps: [UInt32], depots: [UInt32]) -> Data {
       "105" { "config" { "oslist" "windows" "osarch" "64" } "manifests" { "public" { "gid" "1005" "download" "80" } } }
       "106" { "config" { "oslist" "windows" "lowviolence" "1" } "manifests" { "public" { "gid" "1006" } } }
       "107" { "dlcappid" "999" "manifests" { "public" { "gid" "1007" } } }
-      "108" { "sharedinstall" "1" "manifests" { "public" { "gid" "1008" } } }
+      "108" { "sharedinstall" "1" "depotfromapp" "228980" "manifests" { "public" { "gid" "1008" } } }
       "109" { "config" { "oslist" "windows" } }
       "110" { "config" { "oslist" "macos" } "manifests" { "public" { "gid" "1010" } } }
       "branches" { "public" { "buildid" "4242" } }
@@ -1030,6 +1074,57 @@ func packageBuffer(apps: [UInt32], depots: [UInt32]) -> Data {
     var sharing = SteamAppInfo.parse(appID: 7200, from: appVDF(#""common" { "name" "User" "type" "Game" "oslist" "windows" } "depots" { "7109" { "depotfromapp" "7100" } "7201" { "manifests" { "public" "71" } } }"#))!
     require(sharing.depots.first { $0.depotID == 7109 }?.fromApp == 7100 && sharing.installDepots().map(\.depotID) == [7201], "a depot from another app has no manifest of its own")
     require(sharing.inheritDepots(from: owners) == 1 && sharing.installDepots().map(\.depotID) == [7109, 7201], "it inherits the owner's manifest")
+
+    // Trackmania's public PICS (2026-11-14): the launcher installer is a
+    // required shared install, owned by Ubisoft Connect Services, not 228980.
+    let launcherSession = ScriptedSession()
+    launcherSession.appInfo = [
+        2225070: #"""
+        "appinfo" {
+          "common" { "name" "Trackmania" "type" "Game" "oslist" "windows" }
+          "config" { "installdir" "Trackmania" }
+          "depots" {
+            "2225071" { "config" { "oslist" "windows" "osarch" "64" }
+              "manifests" { "public" { "gid" "9066463832979889462" "size" "6897633717" "download" "5809247376" } } }
+            "4099821" { "depotfromapp" "4099820" "sharedinstall" "1" }
+            "228981" { "depotfromapp" "228980" "sharedinstall" "1" }
+          }
+        }
+        """#,
+        4099820: #"""
+        "appinfo" {
+          "common" { "name" "Ubisoft Connect Services" "type" "Tool" }
+          "config" { "installdir" "Ubisoft Connect Services" }
+          "depots" { "4099821" { "manifests" { "public" {
+            "gid" "2926377012241035160" "size" "262728043" "download" "262616384"
+          } } } }
+        }
+        """#
+    ]
+    let launcherFetcher = SteamLibraryFetcher(session: launcherSession)
+    let trackmania = try await launcherFetcher.fetchInstallInfo(appID: 2225070)!
+    require(trackmania.installDepots().map(\.depotID) == [2225071, 4099821], "required shared launcher content is selected; supplied Steamworks runtimes stay out")
+    require(trackmania.depots.first { $0.depotID == 4099821 }?.publicManifestID == 2926377012241035160,
+            "the launcher's sharedinstall flag does not prevent owner manifest resolution")
+    require(trackmania.sharedOwners[4099820]?.installDir == "Ubisoft Connect Services",
+            "the launcher owner is retained for its install record")
+    require(trackmania.downloadSize(for: "windows") == 6071863760 && trackmania.installSize(for: "windows") == 7160361760,
+            "download and installed sizes include the required launcher")
+    require(launcherSession.picsAppRequests.flatMap { $0 }.sorted() == [2225070, 4099820],
+            "resolve the launcher owner, without fetching Steamworks Common Redistributables")
+    // build 666 (BCD narrowed pull request #55): only Ubisoft Connect Services' shared depots join an install; every other
+    // shared install stays out, as before build 666, whichever app it comes from (or none).
+    var unownedShared = info
+    let sharedIndex = unownedShared.depots.firstIndex { $0.depotID == 108 }!
+    unownedShared.depots[sharedIndex].fromApp = nil
+    require(!unownedShared.installDepots().contains { $0.depotID == 108 },
+            "a shared install without an owner stays out, as before build 666")
+    unownedShared.depots[sharedIndex].fromApp = 1716750
+    require(!unownedShared.installDepots().contains { $0.depotID == 108 },
+            "a shared install of another app stays out, as before build 666")
+    unownedShared.depots[sharedIndex].fromApp = 4099820
+    require(unownedShared.installDepots().contains { $0.depotID == 108 } && SteamAppInfo.requiredSharedLaunchers == [4099820],
+            "only Ubisoft Connect Services' shared depots join an install")
 
     // ---- beta branches (SteamBranch): the list, a public beta, a password-protected one, the record
     var beta = SteamAppInfo.parse(appID: 9200, from: appVDF(#"""
@@ -1140,6 +1235,10 @@ func packageBuffer(apps: [UInt32], depots: [UInt32]) -> Data {
     let raw = hexData(fx["rawEncrypted"] as! String)
     let decrypted = try ContentDecryptor.decryptChunk(encryptedData: raw, depotKey: key)
     require(decrypted == plainVector.prefix(1000), "AES: the IV is ECB-decrypted, the rest CBC with PKCS7")
+    for count in [0, 16, 17, raw.count - 1] {
+        do { _ = try ContentDecryptor.decryptChunk(encryptedData: Data(raw.prefix(count)), depotKey: key); require(false, "truncated AES payload rejected") }
+        catch { require(true, "truncated AES payload rejected") }
+    }
     do { _ = try ContentDecryptor.decryptChunk(encryptedData: raw, depotKey: Data(count: 16)); require(false, "a short depot key is rejected") }
     catch { require(error is SteamError, "a short depot key is rejected") }
     do { _ = try ContentDecryptor.decompressChunk(compressedData: Data("ZZZZ-not-a-container".utf8), expectedSize: 999); require(false, "an unknown container is rejected") }
@@ -1320,6 +1419,13 @@ func packageBuffer(apps: [UInt32], depots: [UInt32]) -> Data {
         require(SteamInstallPaths.isManaged(library: game.library), "it is in the library Madeira manages")
         do { try MadeiraDock.validate(game, drive: drive, bundled: true) ; require(false, "validate needs the client files") }
         catch { require(error.localizedDescription.contains("client"), "Dock's launch check passes the record and stops at the missing client files only") }
+        // Round 677 (agent A1 S5; FXERE1, ABXMM0): a Steam component listed with the games is refused with words before the client is even asked.
+        for (componentID, componentName) in [(228980, "Steamworks Common Redistributables"), (3340990, "EA app Installer")] {
+            let component = DockGame(id: componentID, name: componentName, installDir: game.installDir, library: game.library, installed: true,
+                                      customExecutables: false)
+            do { try MadeiraDock.validate(component, drive: drive, bundled: true); require(false, "a Steam component is not started") }
+            catch { require(error.localizedDescription.contains("is a Steam component, not a game"), "\(componentID): refused as a Steam component, not a game") }
+        }
         require(SteamInstallFiles.buildID(appID: 9000, steamApps: steamApps) == (phase == "beta" ? 1002 : build), "the record's build id")
         // The owner of the shared depot has its own record on disk (checked from Python below); Madeira Dock's list hides an app that only lends depots (cb293856, MadeiraDock.games).
         require(found.first(where: { $0.id == 9100 }) == nil, "the owning app only lends its depot: Madeira Dock's list hides it, its record stays on disk")
@@ -1360,8 +1466,9 @@ func packageBuffer(apps: [UInt32], depots: [UInt32]) -> Data {
                 "a branch Steam no longer lists is compared with the public build")
     }
     if phase == "uninstall" {
-        SteamInstallFiles.delete(appID: 9000, folderName: "Fixture Game", steamApps: steamApps)
+        try SteamInstallFiles.delete(appID: 9000, folderName: "Fixture Game", steamApps: steamApps)
         require(MadeiraDock.games(drive: drive).isEmpty, "an uninstalled game is no longer found (its shared owner record went with it)")
+        require(!FileManager.default.fileExists(atPath: steamApps.appendingPathComponent("appmanifest_9100.acf").path), "the shared owner record was removed")
         require(!FileManager.default.fileExists(atPath: steamApps.appendingPathComponent("common/Fixture Game").path), "its folder is gone")
         require(FileManager.default.fileExists(atPath: steamApps.appendingPathComponent("common").path) , "the common folder stays")
     }
@@ -1472,11 +1579,10 @@ dock_body = (dock[dock.index('enum MadeiraDock {'):dock.index('    @MainActor pr
              dock[dock.index("    /// The host's environment for one launch."):])
 # URLSession lives in FoundationNetworking on Linux; the production file imports Foundation only.
 downloader_host = downloader.replace('import Foundation\n', 'import Foundation\n#if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif\n', 1)
-# The free-space query is Darwin's (volumeAvailableCapacityForImportantUsage); the host has none, so the check is skipped there.
-space = ('let values = try? installURL.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])\n'
-         '            let available = UInt64(max(0, values?.volumeAvailableCapacityForImportantUsage ?? Int64.max))')
-assert space in downloader_host
-downloader_host = downloader_host.replace(space, 'let available = UInt64.max')
+# Linux has no Darwin volume keys or statfs layout. Unknown capacity remains allowed.
+if sys.platform != 'darwin':
+    space = block(downloader_host, 'public var freeSpace: Int64?')
+    downloader_host = downloader_host.replace(space, 'public var freeSpace: Int64? { nil }\n')
 fetcher_source = sources['SwiftSteam/Library/SteamLibraryFetcher.swift']
 require('encoder.writeString(fieldNumber: 4, value: branch)' in downloader and 'branch: depot.hasOwnManifest(app.branch) ? app.branch : nil' in downloader
         and 'buildID: app.branchBuildID' in downloader and 'betaKey: app.branch' in downloader,
@@ -1529,7 +1635,7 @@ try:
                   steam / 'Core/SteamMessageCodec.swift', steam / 'Core/SteamCMSession.swift',
                   steam / 'Content/ContentDecryptor.swift', steam / 'Content/DepotManifest.swift', steam / 'Content/SteamLANPeer.swift',
                   steam / 'Library/SteamAppInfo.swift', steam / 'Library/SteamLibraryFetcher.swift',
-                  steam / 'Install/AppManifestWriter.swift', app / 'SteamInstall.swift', app / 'SteamKeyValues.swift',
+                  steam / 'Install/AppManifestWriter.swift', app / 'SteamInstall.swift', app / 'SteamKeyValues.swift', app / 'ExternalStorage.swift',
                   app / 'BCDSteamDLC/BCDSteamDLC.swift', app / 'BCDSteamDLC/BCDSteamDLCDownload.swift']   # the downloader's DLC steps (Foundation only)
     exe = work / 'check'
     build = subprocess.run([SWIFTC, '-parse-as-library', '-swift-version', '5', '-sanitize=address', '-g', '-o', str(exe)] +

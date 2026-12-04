@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright 2026 thebcd69 (BCD)
 // BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+// Portions copyright 2026 Paulo Eduardo Correa (pauloec): the native iPhone Duo interface (Liquid Glass, system tabs, controller navigation, Windows desktop on Home), from thebcd69/bcd-games pull request #43; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
+// Portions copyright 2026 creeper4004: colour profiles and Settings > Appearance, from thebcd69/bcd-games pull request #27; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 
 import SwiftUI
 import UIKit
@@ -31,6 +33,9 @@ import UIKit
 ///   -BCDOrientationLock landscape|landscape-camera-left|landscape-camera-right   the screen orientation lock of a game's session
 ///                                             (BCDOrientation.swift), turned on 2 s after the screen is up; -BCDOrientationRelease <seconds>
 ///                                             turns it off that long after that. It names the same lock and app delegate as the app's.
+///   -BCDTVShow 1                              TV mode (BCDTVOutput.swift): an external display (Simulator: I/O > External Displays)
+///                                             shows a sample picture instead of the mirrored screen; -BCDTVToggle <seconds> switches
+///                                             between the two that often
 @main
 struct BCDPreviewApp: App {
     @UIApplicationDelegateAdaptor(BCDOrientationDelegate.self) private var orientationDelegate
@@ -40,6 +45,7 @@ struct BCDPreviewApp: App {
 
     init() {
         let defaults = UserDefaults.standard
+        if let theme = defaults.string(forKey: "BCDTheme") { BCDThemeStore.shared.select(theme) }
         let actions = BCDPreviewActions()
         BCDUpdateChecker.shared.usePreviewSample()
         // -BCDLook graphite,green,playstation,ring: the touch controls' look (round 604; body, colour when pressed, symbols, how a press shows).
@@ -64,6 +70,21 @@ struct BCDPreviewApp: App {
         BCDAddGameSource.backend = BCDAddGameSample()
         BCDWorkshopSource.backend = BCDWorkshopSample()   // -BCDTab workshop[-<game id>[-browse|-card]] (BCDWorkshopSample.swift)
         BCDLauncherSample.prepare(defaults.string(forKey: "BCDSection"))   // the launchers' chips (Battle.net, EA app) on sample data
+        Self.previewTV(show: defaults.bool(forKey: "BCDTVShow"), every: defaults.double(forKey: "BCDTVToggle"))
+    }
+
+    /// -BCDTVShow / -BCDTVToggle: whether an external display shows TV mode's window (a game's picture in the app) or the mirrored screen.
+    private static func previewTV(show: Bool, every seconds: Double) {
+        BCDTVOutput.shared.onLog = { print($0); fflush(stdout) }
+        BCDTVOutput.shared.showsPicture = show
+        guard seconds > 0 else { return }
+        func flip() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+                BCDTVOutput.shared.showsPicture.toggle()
+                flip()
+            }
+        }
+        flip()
     }
 
     var body: some Scene {
@@ -86,6 +107,7 @@ struct BCDPreviewApp: App {
                 }
                 .modifier(BCDPreviewSessionScreens(store: store, focus: focus))   // -BCDTab ingame-menu|starting|overlay (BCDPreviewSession.swift)
                 .modifier(BCDPreviewStage())   // -BCDStage WxH[:regular|compact,regular|compact] (BCDPreviewStage.swift): a window of that size, centred; outermost, so the in-game screens are inside it
+                .modifier(BCDFoldableWatch())
         }
     }
 
@@ -94,7 +116,11 @@ struct BCDPreviewApp: App {
         if tab == "settings" {
             let section = UserDefaults.standard.string(forKey: "BCDSection")
                 .flatMap { BCDSettingsSection(name: String($0.split(separator: "+").first ?? "")) }
-            BCDSettingsRoot(store: store, close: {}, section: section).environmentObject(focus)
+            if BCDDuoFeatures.active {
+                BCDDuoSettingsRoot(store: store, close: {}, section: section).environmentObject(focus)
+            } else {
+                BCDSettingsRoot(store: store, close: {}, section: section).environmentObject(focus)
+            }
         } else if tab == "controllers" {
             BCDControllerPreview(focus: focus)
         } else if tab.hasPrefix("game") {

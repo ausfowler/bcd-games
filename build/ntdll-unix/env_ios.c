@@ -1,3 +1,5 @@
+/* Portions copyright 2026 NevesHenry: code taken from https://github.com/willfaust/Madeira (pull request #611, commit 932d2eac: a failed
+ * WoW64 parameter allocation ends only that process) under LGPL-2.1-or-later for BCD in November 2026. See THIRD-PARTY-NOTICES.md. */
 /* Portions copyright 2026 Jelly-RayTian and SirDank: code taken from https://github.com/willfaust/Madeira (pull requests #465 and #471; commit 4e568c1)
  * under LGPL-2.1-or-later and modified for BCD in October and November 2026. See THIRD-PARTY-NOTICES.md. */
 /*
@@ -100,6 +102,15 @@ const WCHAR system_dir[] = {'\\','?','?','\\','C',':','\\','w','i','n','d','o','
 
 static CPTABLEINFO unix_cp = { CP_UTF8, 4, '?', 0xfffd, '?', '?' };
 
+static char *nls_extra_candidate( const char *dir, const char *name )
+{
+    char *extra;
+    if (asprintf( &extra, "%s/nls/extra/%s.nls", dir, name ) == -1) return NULL;
+    if (!access( extra, R_OK )) return extra;
+    free( extra );
+    return NULL;
+}
+
 /* madeira-bcd, modified by BCD 2026-10-23: env.MADEIRA_NLS_EXTRA = 1 lets a code page table that is not in nls/ come from
  * nls/extra/ (Wine's own c_932, c_936, c_949, c_950, c_874 and c_1250 ... c_1258, which BCD ships there). Without the
  * switch a request for such a table fails exactly as before (STATUS_OBJECT_NAME_NOT_FOUND from NtGetNlsSectionPtr, so
@@ -113,8 +124,7 @@ static char *nls_extra_path( const char *dir, const char *name, char *path )
     char *extra;
 
     if (!e || strcmp( e, "1" ) || !access( path, R_OK )) return path;
-    if (asprintf( &extra, "%s/nls/extra/%s.nls", dir, name ) == -1) return path;
-    if (access( extra, R_OK )) { free( extra ); return path; }
+    if (!(extra = nls_extra_candidate( dir, name ))) return path;
     if (reports++ < 16) dprintf( 2, "[nls-extra] %s.nls comes from nls/extra (MADEIRA_NLS_EXTRA=1)\n", name );
     free( path );
     return extra;
@@ -1949,6 +1959,10 @@ static void load_global_options( const UNICODE_STRING *image )
 }
 
 
+#ifdef WINE_IOS
+static void ios_fatal_startup_error( const char *err, ... ) __attribute__((noreturn, format(printf,1,2)));
+#endif
+
 /*************************************************************************
  *		build_wow64_parameters
  */
@@ -1974,7 +1988,18 @@ static void *build_wow64_parameters( const RTL_USER_PROCESS_PARAMETERS *params )
 
     status = NtAllocateVirtualMemory( NtCurrentProcess(), (void **)&wow64_params, limit_2g - 1, &size,
                                       MEM_COMMIT, PAGE_READWRITE );
+#ifdef WINE_IOS
+    /* #590: the block has to fit below the 32-bit process's 2 GB line. The
+     * assert other builds keep would end the whole app here (pseudo-processes
+     * are threads of one task), and without assertions the NULL block would be
+     * written to. End only this pseudo-process, naming the status, as a 32-bit
+     * main image that cannot be mapped does. */
+    if (status)
+        ios_fatal_startup_error( "the 32-bit process parameters (%lu bytes) could not be allocated "
+                                 "below 2 GB: status %x\n", (unsigned long)size, (unsigned)status );
+#else
     assert( !status );
+#endif
 
     wow64_params->AllocationSize  = size;
     wow64_params->Size            = size;
@@ -2108,8 +2133,8 @@ static void init_peb( RTL_USER_PROCESS_PARAMETERS *params, void *module )
  * while pthread_exit() ends only this process's boot thread.  Not a
  * replacement for NtTerminateProcess — that needs a live wineserver process
  * and process parameters, neither of which is guaranteed this early.
+ * Declared above build_wow64_parameters, which uses it too.
  */
-static void ios_fatal_startup_error( const char *err, ... ) __attribute__((noreturn, format(printf,1,2)));
 static void ios_fatal_startup_error( const char *err, ... )
 {
     char buf[512];
@@ -2678,8 +2703,14 @@ NTSTATUS WINAPI NtGetNlsSectionPtr( ULONG type, ULONG id, void *unknown, void **
             /* madeira-bcd: log only. Which code page tables were asked for and not found (a few lines per session). */
             static unsigned int missing_reports;
             if (type == NLS_SECTION_CODEPAGE && missing_reports++ < 8)
-                dprintf( 2, "[nls-missing] code page %u has no table (status %08x); env.MADEIRA_NLS_EXTRA = 1 supplies the extra tables\n",
-                         id, (unsigned int)status );
+            {
+                char name[16], *extra;
+                snprintf( name, sizeof(name), "c_%03u", id );
+                extra = nls_extra_candidate( build_dir ? build_dir : data_dir, name );
+                dprintf( 2, "[nls-missing] code page %u has no table (status %08x); extra table %s\n",
+                         id, (unsigned int)status, extra ? "available with env.MADEIRA_NLS_EXTRA = 1" : "unavailable" );
+                free( extra );
+            }
             return status;
         }
         attr.Attributes = OBJ_OPENIF | OBJ_PERMANENT;

@@ -159,7 +159,7 @@ facade = code(sources["BCDEpic.swift"])
 check("JSONEncoder().encode(cache).write(to: Self.folder.appendingPathComponent(\"library.json\"), options: .atomic)" in facade
       and facade.count(".write(to:") == 1, "the facade writes the list's cache and nothing else")
 driver = code(sources["BCDEpicDriver.swift"])
-check(driver.count(".write(to:") == 3 and "JSONEncoder().encode(info).write(to: BCDEpicInstall.pendingInfoFile(info.app, base: base), options: .atomic)" in driver
+check(driver.count(".write(to:") == 4 and "try? Data(drive.utf8).write(to: file, options: .atomic)" in driver and "JSONEncoder().encode(info).write(to: BCDEpicInstall.pendingInfoFile(info.app, base: base), options: .atomic)" in driver
       and "manifest.write(to: BCDEpicInstall.pendingManifestFile(info.app, base: base), options: .atomic)" in driver
       and "data.write(to: file, options: .atomic)" in driver and 'url.scheme == "https"' in driver,
       "the driver writes the install's pending facts, the manifest it was made from and a game's public pictures (https only), nothing with a token")
@@ -177,7 +177,8 @@ SETENV_LINES = sorted([
     'setenv("MADEIRA_EXE", "explorer.exe", 1)',
     'setenv("MADEIRA_ARGS", "/desktop=shell,\\(entry.resolution) \\"\\(Self.hostProgram)\\" --epic", 1)',
     'setenv("MADEIRA_EXE", Self.hostProgram, 1)',
-    'setenv("MADEIRA_ARGS", "--epic", 1)'])
+    'setenv("MADEIRA_ARGS", "--epic", 1)',
+    'setenv("MADEIRA_DESKTOP", "1", 1)'])   # round 668 (R1 S2): Epic's Rockstar route runs the host in the Wine desktop
 FILE_ACCESS = {"BCDEpic.swift", "BCDEpicDriver.swift", "BCDEpicInstall.swift", "BCDLiveStoreEpic.swift", "BCDEpicHostFiles.swift", "BCDEpicAudit.swift"}
 for name, text in sources.items():
     c = code(text)
@@ -193,7 +194,7 @@ for name, text in sources.items():
         check("LogStore" not in c, f"{name}: no LogStore (logs go through BCDEpicLog)")
 start_code = code(sources["BCDEpicStart.swift"])
 check(sorted(l.strip() for l in start_code.splitlines() if re.search(r"(?<![un])\bsetenv\(", l)) == SETENV_LINES,
-      "a signed-in start sets the environment in five places only: the request's path, and the session's program and arguments (BCD Host, --epic): never a code, an ID, a name or a token")
+      "a signed-in start sets the environment in six places only: the request's path, the session's program and arguments (BCD Host, --epic) and the desktop flag of the Rockstar route: never a code, an ID, a name or a token")
 check(sorted(set(re.findall(r'unsetenv\("(\w+)"\)', start_code))) == ["BCD_HOST_REQUEST"], "...and removes only BCD_HOST_REQUEST")
 
 cache = re.search(r"struct BCDEpicItem: .*?\n}\n", code(sources["BCDEpicCatalog.swift"]), re.S).group(0)
@@ -215,10 +216,14 @@ ALLOWED = [r"status", r"verifyStatus", r"BCDEpicLog\.millis\(since: \w+\)", r"BC
            r"installs\.count", r"refusals\.entries\.count", r"refusal\.code", r"BCDEpicRules\.sanitized\(refusal\.code\)", r"record\.deploymentID == nil \? 0 : 1",
            r'hosts\.prefix\(4\)\.joined\(separator: ","\)', r"shape", r"found\.downloadBytes", r"found\.installBytes", r"found\.eos \? 1 : 0",
            r'BCDEpicRules\.sanitized\(found\.refusal\?\.code \?\? "none"\)', r"why", r"total", r"wanted\.count", r'own \? "epic" : "yours"', r'action == \.update \? "update" : "verify"', r"data\.count", r"info\.featureLevel",
+           # 2026-11-20 (an Epic game on an external drive): the place word and the largest file's size.
+           r'Self\.target\(app\) == nil \? "device" : "drive"', r"largest",
+           # Round 668 (merge N008): the first eight bytes of a manifest file neither reader took, as hex (a format, not personal data).
+           r'data\.prefix\(8\)\.map \{ String\(format: "%02x", \$0\) \}\.joined\(\)',
            # Milestone 2: steps, statuses, timings, counts and short reasons of a signed-in start; the host's report (numbers only, pinned by the harness).
            r"step", r"error\.code\.rawValue", r"name", r"token \? 1 : 0", r"credentials\.ownership == nil \? 0 : 1", r"failure\.logReason", r"removed",
            r"report\.logText", r"BCDEpicRules\.sanitized\(reason\)", r"ovtWindows == nil \? 0 : 1", r"flags\.contains\(\.tree\) \? 1 : 0", r"flags\.contains\(\.services\) \? 1 : 0",
-           r"desktop \? 1 : 0", r"result\.summary", r"files", r"bytes", r"total", r"\$0", r"counts\[\$0\] \?\? 0", r"truncated \? 1 : 0", r"BCDEpicRules\.sanitized\(hit\.label\)", r"hit\.file", r"BCDEpicRules\.sanitized\(info\.exceptionID \?\? \"none\"\)"]
+           r"desktop \? 1 : 0", r"hostHeld \? 1 : 0", r"result\.summary", r"files", r"bytes", r"total", r"\$0", r"counts\[\$0\] \?\? 0", r"truncated \? 1 : 0", r"BCDEpicRules\.sanitized\(hit\.label\)", r"hit\.file", r"BCDEpicRules\.sanitized\(info\.exceptionID \?\? \"none\"\)"]
 
 
 def interpolations(line):
@@ -355,8 +360,10 @@ check(driver.index("guard Self.installEnabled else { return }", wire_start) < dr
 root_sites = [p.name for p in sorted(APP.rglob("*.swift")) if '"Program Files/Epic Games"' in code(p.read_text())]
 check(root_sites == ["BCDEpicInstall.swift"] and code(sources["BCDEpicInstall.swift"]).count('BCDInstallRoot(drive: "C", folder: "Program Files/Epic Games")') == 1,
       "the install root (C:\\Program Files\\Epic Games) is named in one place", root_sites)
-check(not re.search(r"\bExternalDrive\w*|hostDrive", "".join(code(sources[n]) for n in FILES)),
-      "no external drive code (the ExternalDrive type of the ext-ssd branch) is imported or depended on")
+check(not re.search(r"\bExternalDrive\b|hostDrive", "".join(code(sources[n]) for n in FILES))
+      and [n for n in FILES if "ExternalDrives." in code(sources[n])] == ["BCDEpicDriver.swift", "BCDLiveStoreEpic.swift"],
+      "no external drive code of the ext-ssd branch (its ExternalDrive type) is depended on; BCD's ExternalDrives (2026-11-20, an Epic game "
+      "on an external drive) only in the driver and the store's hooks", [n for n in FILES if "ExternalDrives." in code(sources[n])])
 for name in M1_FILES:
     c = code(sources[name])
     check(not re.search(r"AUTH_LOGIN|AUTH_PASSWORD|AUTH_TYPE|epicuserid|epicusername|epicovt|exchange_?code|exchangeCode|oauth/exchange|ownershipToken\(|accountID|displayName", c),
@@ -422,17 +429,20 @@ fac2 = code(sources["BCDEpic.swift"])
 check('MadeiraConfig.flag("BCD_EPIC_SIGNIN", fallback: true)' in fac2 and 'MadeiraConfig.flag("BCD_EPIC_HOST", fallback: true)' in fac2 and 'MadeiraConfig.flag("BCD_EPIC_TREE", fallback: true)' in fac2
       and '"/arm64ec-windows/bcdhost.exe"' in fac2, "the switches are read where the catalog says; the host is looked for in the bundle's arm64ec-windows folder")
 ctx = code((APP / "ContentView.swift").read_text())
+epic_launch = "if BCDEpic.enabled { BCDEpic.shared.applyLaunch(entry, launchLayer: launchLayer) }"
 check(sorted(l.strip().split("   //")[0] for l in ctx.splitlines() if re.search(r"(?<![A-Za-z])[eE]pic|BCDEpic", l)) == sorted([
     "guard !BCDEpic.enabled || BCDEpic.shared.preLaunch(entry, retry: { startLibraryEntry(entry) }) else { return }",
-    "if BCDEpic.enabled { BCDEpic.shared.applyLaunch(entry) }",
+    epic_launch,
     "let epicSession = profile.map { BCDEpic.shared.owns(entryID: $0.id) } ?? false",
     "if epicSession {",
     'logStore.log("[msiexec64] Epic game: msiexec in system32 for this session")']),
       "ContentView holds exactly these Epic lines (the two hooks of a signed-in start and milestone 1's msiexec, read on the main thread): every shared-file hook is one line")
 cstart = ctx.index("private func startLibraryEntry(")
-check(ctx.index("guard !BCDEpic.enabled || BCDEpic.shared.preLaunch(") - cstart < 120 and ctx.index("entry.configureLaunch()", cstart) < ctx.index("if BCDEpic.enabled { BCDEpic.shared.applyLaunch(entry) }")
-      < ctx.index("BCDLaunch.applyLibrary(entry, sessionLog: false)", cstart),
-      "...the first is the first line of startLibraryEntry, the second follows configureLaunch and comes before the game's own options")
+check(ctx.index("guard !BCDEpic.enabled || BCDEpic.shared.preLaunch(", cstart) - cstart < 120
+      and ctx.index("entry.configureLaunch()", cstart)
+      < ctx.index("let launchLayer = BCDLaunch.applyLibrary(entry, sessionLog: false)", cstart)
+      < ctx.index(epic_launch, cstart) < ctx.index("exportBCDDesktopProfile(entry)", cstart),
+      "...preLaunch guards first; applyLaunch receives the effective game options before exporting the desktop profile")
 fe = code((APP / "BCDLiveFrontEnd.swift").read_text())
 check(sorted(l.strip().split("   //")[0] for l in fe.splitlines() if re.search(r"(?<![A-Za-z])[eE]pic|BCDEpic", l)) == [".modifier(BCDEpicPromptAlert())"],
       "BCDLiveFrontEnd holds exactly one Epic line: the alert for the sign-in question")

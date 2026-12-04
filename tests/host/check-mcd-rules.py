@@ -92,7 +92,7 @@ recs_src = (APP / 'GameRecommendations.swift').read_text()
 rules_src = (APP / 'MCDRules.swift').read_text()
 fallback = apply_src[apply_src.index('    static func recommendation(windowsPath: String, steamAppID: Int?) -> GameRecommendation? {'):]
 fallback = fallback[:fallback.index('\n    }\n')]
-check('fileExists: driveFileExists) { return MCDRules.adding(to: rec) }   // MCD:' in fallback
+check('programsIn: drivePrograms) { return MCDRules.adding(to: rec) }   // MCD:' in fallback
       and apply_src.count('MCDRules.') == 1, 'the one hook: every matched rule passes through MCDRules.adding(to:)')
 check('    var config: String   // MCD:' in recs_src and '    let config: String' not in recs_src,
       'GameRecommendation.config is a var (MCD:)')

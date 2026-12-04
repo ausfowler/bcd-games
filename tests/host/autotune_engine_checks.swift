@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright 2026 thebcd69 (BCD)
 // BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+// Portions copyright 2026 Taala2: the [prev-end] and failed-start cases, from thebcd69/bcd-games pull request #64
 // madeira-bcd: auto-tune's engine checks (docs/AUTO-TUNE.md), compiled on the host by
 // tests/host/check-autotune.py with app/Madeira/AutoTuneCore.swift and
 // AutoTuneRules.generated.swift. No log files: reports are built by hand, and the
@@ -80,6 +81,15 @@ struct AutoTuneEngineChecks {
                "its failure still there plus another is not")
         expect(!AutoTuneEngine.better(report("crashed", stage: 3, matched: [spill]), than: report("crashed", stage: 3, matched: [cage])),
                "a different failure alone, with nothing tried, is not")
+        // Round 669 (LAD-1; Yakuza: Like a Dragon J7657R): the AVX line got past the game's own check and the game stopped at a later wall
+        // that scores stage 2 against the box's 3: kept. Any other rule's line is still judged by the stage.
+        let avxCheck = "cpu-check-avx", protectedJump = "protected-program-jump-into-instruction"
+        expect(AutoTuneEngine.better(report("crashed", stage: 2, matched: [protectedJump]), than: report("exited-early", stage: 3, matched: [avxCheck]),
+                                     tried: avxCheck), "the game's own AVX check gone and its modules loaded is progress, at a lower stage")
+        expect(!AutoTuneEngine.better(report("crashed", stage: 1, matched: []), than: report("exited-early", stage: 3, matched: [avxCheck]),
+                                      tried: avxCheck), "...but not before the modules loaded")
+        expect(!AutoTuneEngine.better(report("crashed", stage: 2, matched: [spill]), than: report("crashed", stage: 3, matched: [cage]), tried: cage),
+               "another rule's line at a lower stage is still worse")
 
         // 6. Inconclusive sessions change nothing and do not count.
         var q = AutoTuneState()
@@ -164,14 +174,28 @@ struct AutoTuneEngineChecks {
         let tailSigs = [AutoTuneSignal(has: ["[present] ml1175"]), AutoTuneSignal(has: ["[present] ml1175"], sinceLaunch: true),
                         AutoTuneSignal(has: ["Device error at frame"])]
         let two = AutoTuneLogScanner(signals: tailSigs)
-        two.feed(Data(("[10:00:00.000] [INFO] [prev-tail] [09:59:00.000] [ERR] Device error at frame 12\n"
-                       + "[10:00:00.001] [INFO] [prev-tail] [09:59:01.000] [INFO] [bcd] library launch Old: avx=0\n"
-                       + "[10:00:01.000] [INFO] [bcd] library launch First Game: avx=0\n"
-                       + "warn:  [present] ml1175 commitBeforePresent=1\n"
-                       + "[10:05:00.000] [INFO] [bcd] library launch Second Game: avx=0\n"
-                       + "[10:05:30.000] [INFO] [session] length=22s play=0s frames=0 api=OpenGL/32 game=Second Game\n").utf8))
+        // An array, not a chain of `+`: Xcode 27's type checker gives up on the six-part chain ("unable to type-check
+        // this expression in reasonable time", build 672 on the M5 Max).
+        let twoLog: [String] = ["[10:00:00.000] [INFO] [prev-tail] [09:59:00.000] [ERR] Device error at frame 12\n",
+                                "[10:00:00.001] [INFO] [prev-tail] [09:59:01.000] [INFO] [bcd] library launch Old: avx=0\n",
+                                "[10:00:01.000] [INFO] [bcd] library launch First Game: avx=0\n",
+                                "warn:  [present] ml1175 commitBeforePresent=1\n",
+                                "[10:05:00.000] [INFO] [bcd] library launch Second Game: avx=0\n",
+                                "[10:05:30.000] [INFO] [session] length=22s play=0s frames=0 api=OpenGL/32 game=Second Game\n"]
+        two.feed(Data(twoLog.joined().utf8))
         two.finish()
         expect(two.counts == [1, 0, 0], "a [prev-tail] line counts nowhere; a sinceLaunch count restarts at a launch: \(two.counts)")
+        // The [prev-end] line quotes the previous run's alive beat, footprint and summary; none is this session's.
+        let prevEnd = AutoTuneLogScanner(signals: [AutoTuneSignal(has: ["Device error at frame"])])
+        prevEnd.feed(Data(("[10:00:00.000] [INFO] [prev-end] last footprint \"[footprint] phys=6100MB limit=6144MB\" | last alive "
+                           + "\"[freeze] alive t+1502s presents=90000\" | last summary \"[session] length=1502s play=1490s Device error at frame 3\" "
+                           + "| verdict: memory kill likely (99 % of the limit)\n"
+                           + "[10:00:01.000] [INFO] [bcd] library launch Game: avx=0\n"
+                           + "[10:00:07.000] [INFO] [freeze] alive t+6s presents=0\n").utf8))
+        prevEnd.finish()
+        expect(prevEnd.facts.aliveSeconds == 6 && prevEnd.facts.stage < 5 && prevEnd.facts.lastFootprintMB == nil && prevEnd.counts == [0],
+               "a [prev-end] line is no evidence: alive \(prevEnd.facts.aliveSeconds), stage \(prevEnd.facts.stage), "
+               + "footprint \(prevEnd.facts.lastFootprintMB ?? -1), counts \(prevEnd.counts)")
         let oneRun = AutoTuneLogScanner(signals: tailSigs)
         oneRun.feed(Data("[10:00:01.000] [INFO] [bcd] library launch Game: avx=0\nwarn:  [present] ml1175 commitBeforePresent=1\n".utf8))
         oneRun.finish()
@@ -184,6 +208,92 @@ struct AutoTuneEngineChecks {
         expect(AutoTuneEngine.signals([AutoTuneRule(id: "t-since", lines: [], priority: 1, all: [tailSigs[0]], none: [tailSigs[1]], reason: "t")])
                 == [AutoTuneSignal(has: ["[present] ml1175"]), AutoTuneSignal(has: ["[present] ml1175"], sinceLaunch: true)],
                "sinceLaunch keeps a signal of its own")
+
+        // Round 722. FRBZJT answered A and stopped later. An unanswered B is a different case.
+        let jitWait = "jit-pool-request-unanswered"
+        let jitRules = rules.filter { $0.id == jitWait }
+        let jitSignals = AutoTuneEngine.signals(jitRules)
+        let jitStart = "[jit-pool] path: debugger (attached at the pool request)\n[jit-age] attach age=4s\n"
+        let poolA = "[jit-pool] request A: size=512MB attempt=0 attach-age=4s source=game method=builtin\n"
+        let replyA = "[jit-pool] request A answered after 700 ms\n"
+        let poolB = "[jit-pool] request B: size=256MB attempt=0 attach-age=5s source=game method=builtin\n"
+        let replyB = "[jit-pool] request B answered after 700 ms\n"
+        let poolC = "[jit-pool] request C: size=367MB attempt=- attach-age=29s source=enable-jit method=builtin\n"
+        let replyC = "[jit-pool] request C answered after 500 ms\n"
+        func pendingJIT(_ lines: String) -> Bool {
+            let scan = AutoTuneLogScanner(signals: jitSignals)
+            scan.feed(Data(lines.utf8))
+            scan.finish()
+            let end = AutoTuneSessionEnd(sawProcess: true, quitRequested: false, seconds: 3, killed: false)
+            return AutoTuneEngine.report(end, scan, rules: jitRules, signals: jitSignals).matched.contains(jitWait)
+        }
+        expect(pendingJIT(jitStart + poolA), "an unanswered A still matches the JIT waiting rule")
+        expect(!pendingJIT(jitStart + poolA + replyA), "a stop after a reply to A is not an unanswered request")
+        expect(pendingJIT(jitStart + poolA + replyA + poolB), "a later unanswered B remains visible after A's reply")
+        expect(pendingJIT(jitStart + poolA + replyA + poolB + replyA), "a reply to A cannot complete B")
+        expect(!pendingJIT(jitStart + poolA + replyA + poolB + replyB), "a stop after the reply to B does not match")
+        expect(pendingJIT(jitStart + poolA + "[prev-tail] " + replyA), "a quoted earlier reply does not answer the current JIT request")
+        expect(pendingJIT(jitStart + poolA + replyA + poolC), "a later request for region C remains unanswered")
+        expect(!pendingJIT(jitStart + poolA + replyA + poolC + replyC), "the answer for region C clears it")
+
+        let wildFault = "x86-wild-fault-diag"
+        let wildRules = rules.filter { $0.id == wildFault }
+        let wildSignals = AutoTuneEngine.signals(wildRules)
+        let wowChild = "[wow-window] session armed: a 32-bit process is expected\n"
+        let pc32 = "wine: Unhandled page fault on read access to BF800000 at address 0162BC23 (thread 0024), starting debugger...\n"
+        let pc64 = "wine: Unhandled page fault on read access to 0000000000000000 at address 00000070FC9CA5D8 (thread 0110), starting debugger...\n"
+        func wildFaultMatches(_ lines: String) -> Bool {
+            let scan = AutoTuneLogScanner(signals: wildSignals)
+            scan.feed(Data(lines.utf8))
+            scan.finish()
+            let end = AutoTuneSessionEnd(sawProcess: true, quitRequested: false, seconds: 3, killed: false)
+            return AutoTuneEngine.report(end, scan, rules: wildRules, signals: wildSignals).matched.contains(wildFault)
+        }
+        expect(!wildFaultMatches(wowChild + pc64), "a WOW child cannot make a 64-bit fault 32-bit")
+        expect(wildFaultMatches(wowChild + pc32), "the 32-bit fault retains the dump recommendation")
+        expect(wildFaultMatches(wowChild + pc64 + pc32), "a separate 64-bit fault cannot hide a 32-bit fault")
+        expect(!wildFaultMatches(wowChild + pc32 + "[bcd] library launch Game: avx=0\n" + pc64), "a past launch's fault does not count")
+
+        let wowThreshold = "wow-window-min-free-gb"
+        let wowRules = rules.filter { $0.id == wowThreshold }
+        let wowSignals = AutoTuneEngine.signals(wowRules)
+        let reserveFailure = "BOOT FAILED at stage 'guest-window-reserve'\n"
+        func refusedVA(_ free: Int) -> String {
+            "[wow-window] refused: map too small (\(free) MB free VA; a window needs 4096 MB plus MADEIRA_WOW_MIN_FREE_GB=8 left over)\n"
+        }
+        func wowThresholdMatches(_ lines: String) -> Bool {
+            let scan = AutoTuneLogScanner(signals: wowSignals)
+            scan.feed(Data((lines + reserveFailure).utf8))
+            scan.finish()
+            let end = AutoTuneSessionEnd(sawProcess: true, quitRequested: false, seconds: 3, killed: false)
+            return AutoTuneEngine.report(end, scan, rules: wowRules, signals: wowSignals).matched.contains(wowThreshold)
+        }
+        expect(!wowThresholdMatches(refusedVA(6143)), "4 GiB plus 2 GiB cannot fit in 6143 MiB")
+        expect(wowThresholdMatches(refusedVA(6144)), "6144 MiB reaches the threshold")
+        expect(wowThresholdMatches(refusedVA(6488) + refusedVA(4869)), "one observed attempt could fit with lower threshold")
+        let oldRefusal = "[wow-window] refused: map too small (7.2 GB free VA; a window needs 4096 MB plus MADEIRA_WOW_MIN_FREE_GB=8 left over)\n"
+        expect(wowThresholdMatches(oldRefusal), "a legacy refusal without the MB measurement keeps the existing rule")
+        expect(!wowThresholdMatches(refusedVA(6488) + "[bcd] library launch Game: avx=0\n" + refusedVA(4869)),
+               "an earlier launch's free VA cannot qualify the current attempt")
+
+        let qwave = "qwave-dll-optin-main-import"
+        let qwaveRules = rules.filter { $0.id == qwave }
+        let qwaveSignals = AutoTuneEngine.signals(qwaveRules)
+        let qwaveImport = "0024:err:module:import_dll Library QWAVE.DLL (which is needed by L\"C:\\game\\discord_partner_sdk.dll\") not found\n"
+        let mainLoader = "0024:err:module:loader_init Importing dlls for L\"C:\\game\\Game.exe\" failed, status c0000135\n"
+        let reporterLoader = "00a8:err:module:loader_init Importing dlls for L\"C:\\game\\CrashReportClient.exe\" failed, status c0000135\n"
+        func qwaveMatches(_ lines: String) -> Bool {
+            let scan = AutoTuneLogScanner(signals: qwaveSignals)
+            scan.feed(Data(lines.utf8))
+            scan.finish()
+            let end = AutoTuneSessionEnd(sawProcess: true, quitRequested: false, seconds: 3, killed: false)
+            return AutoTuneEngine.report(end, scan, rules: qwaveRules, signals: qwaveSignals).matched.contains(qwave)
+        }
+        expect(qwaveMatches(qwaveImport + mainLoader), "the same thread's missing import and loader exit offer qwave")
+        expect(!qwaveMatches(qwaveImport + reporterLoader), "another thread's loader error cannot blame the qwave import")
+        expect(!qwaveMatches(mainLoader + qwaveImport), "an import after the loader error cannot cause it")
+        expect(!qwaveMatches(qwaveImport + "[bcd] library launch Another game: avx=0\n" + mainLoader),
+               "qwave evidence from another launch does not count")
 
         // 12b. The quit line freezes the crash evidence seen so far.
         let qsig: [AutoTuneSignal] = []
@@ -238,7 +348,15 @@ struct AutoTuneEngineChecks {
         var v = AutoTuneState(retried: true)
         v = AutoTuneEngine.advance(v, report: report("killed", stage: 4, matched: ["swap-12gb-memory-kill", "swap-12gb-more"]),
                                    rules: rules, userKeys: ["swap-mb"], fingerprint: "n", log: nil)
-        expect(v.status == "stuck" && v.candidate == nil, "the user's own swap-mb is neither added to nor raised")
+        // Night round 2026-11-11 (agent T3 S1): the player's own swap-mb is still neither added to nor raised; the memory-kill rule now runs
+        // without it (swap-mode and swap-min-mb are the attempt) and the "more" step, which raises swap-mb itself, stays out.
+        expect(v.candidate == ["swap-mode = 2", "swap-min-mb = 1"] && v.candidateRule == "swap-12gb-memory-kill"
+               && !v.layerLines.contains { AutoTuneRules.key($0) == "swap-mb" },
+               "the user's own swap-mb is neither added to nor raised (\(v.candidate ?? []))")
+        var vm = AutoTuneState(retried: true)
+        vm = AutoTuneEngine.advance(vm, report: report("killed", stage: 4, matched: ["swap-12gb-more"]), rules: rules,
+                                    userKeys: ["swap-mb"], fingerprint: "n2", log: nil)
+        expect(vm.status == "stuck" && vm.candidate == nil, "the user's own swap-mb still keeps the swap step that raises it out")
         var x = AutoTuneState(retried: true)
         x = AutoTuneEngine.advance(x, report: report("killed", stage: 4, matched: ["swap-12gb-more"]), rules: rules,
                                    userKeys: [], fingerprint: "o", log: nil)
@@ -759,13 +877,54 @@ struct AutoTuneEngineChecks {
             expect(l.candidate == ["swap-mb = 6144", "swap-mode = 2", "swap-min-mb = 1"], "the same number in the list: the other two lines are new")
             l = AutoTuneEngine.advance(AutoTuneState(retried: true), report: kill12, rules: rules, userKeys: ["swap-mb"], fingerprint: "l5", log: nil,
                                        listValues: ["swap-mb": "3072"])
-            expect(l.status == "stuck", "the user's own swap-mb still keeps the rule out")
+            expect(l.candidate == ["swap-mode = 2", "swap-min-mb = 1"],
+                   "the user's own swap-mb stays and keeps the number out; the tier's other two lines are the attempt (night round 2026-11-11, T3 S1)")
             l = AutoTuneEngine.advance(AutoTuneState(retried: true), report: report("crashed", stage: 4, matched: ["swap-12gb-memory-dialog"]), rules: rules,
                                        userKeys: [], fingerprint: "l6", log: nil, listValues: ["swap-mb": "3072"])
             expect(l.status == "stuck", "a crash with the memory dialog (not a kill) leaves the list's swap-mb alone")
             l = AutoTuneEngine.advance(AutoTuneState(retried: true), report: report("crashed", stage: 2, matched: ["x64-image-nocopy"]), rules: rules,
                                        userKeys: [], fingerprint: "l7", log: nil, listValues: ["env.MADEIRA_X64_IMAGE_NOCOPY": "1"])
             expect(l.status == "stuck", "any other rule still treats the list's keys as the user's")
+            // Round 707 (owner 2026-11-22, decision 3; NFS: Most Wanted 2012 XP5V1Y): a rule that only adds DLL names to the list's
+            // env.MADEIRA_OPTIN_DLLS adds them (the list's names first); a rule that names nothing new, or that holds another list key, stays out.
+            let cefMissing = report("crashed", stage: 3, matched: ["dxva2-dll-optin"])
+            l = AutoTuneEngine.advance(AutoTuneState(retried: true), report: cefMissing, rules: rules, userKeys: [], fingerprint: "o1", log: nil,
+                                       listValues: ["env.MADEIRA_OPTIN_DLLS": "msi,mspatcha,odbccp32,sxs,rstrtmgr"])
+            expect(l.candidateRule == "dxva2-dll-optin" && l.candidate == ["env.MADEIRA_OPTIN_DLLS = msi,mspatcha,odbccp32,sxs,rstrtmgr,dxva2"],
+                   "the row's five EA DLLs and dxva2 (\(l.candidate ?? []))")
+            l = AutoTuneEngine.advance(AutoTuneState(retried: true), report: cefMissing, rules: rules, userKeys: [], fingerprint: "o2", log: nil,
+                                       listValues: ["env.MADEIRA_OPTIN_DLLS": "msi,mspatcha,odbccp32,sxs,rstrtmgr,DXVA2"])
+            expect(l.status == "stuck" && l.candidate == nil, "a list that already names it (any case): nothing new, the list's key stays the list's")
+            l = AutoTuneEngine.advance(AutoTuneState(retried: true), report: cefMissing, rules: rules, userKeys: ["env.MADEIRA_OPTIN_DLLS"], fingerprint: "o3",
+                                       log: nil, listValues: [:])
+            expect(l.status == "stuck", "the player's own opt-in line is still the player's")
+            expect(AutoTuneState.optinOverList(["env.MADEIRA_OPTIN_DLLS = dxva2", "env.MADEIRA_X64_IMAGE_NOCOPY = 1"],
+                                               keys: ["env.MADEIRA_OPTIN_DLLS", "env.MADEIRA_X64_IMAGE_NOCOPY"],
+                                               listValues: ["env.MADEIRA_OPTIN_DLLS": "tbs", "env.MADEIRA_X64_IMAGE_NOCOPY": "1"]) == nil,
+                   "a rule that also holds another key of the list stays out")
+            expect(AutoTuneState.supersedesListOptin("env.MADEIRA_OPTIN_DLLS = rstrtmgr,dxva2", listValue: "rstrtmgr")
+                   && !AutoTuneState.supersedesListOptin("env.MADEIRA_OPTIN_DLLS = dxva2", listValue: "rstrtmgr")
+                   && !AutoTuneState.supersedesListOptin("env.MADEIRA_OPTIN_DLLS = RSTRTMGR", listValue: "rstrtmgr")
+                   && !AutoTuneState.supersedesListOptin("env.MADEIRA_OPTIN_DLLS = rstrtmgr,dxva2", listValue: nil)
+                   && !AutoTuneState.supersedesListOptin("swap-mb = 6144", listValue: "rstrtmgr"),
+                   "the launch file drops the list's opt-in line only for a line that holds all its names and more")
+
+            // Round 677 (agent G3 S1): a BC texture kill on a GPU without BC: the blanket clamp first, then MIP_CLAMP_AUTO = 2 (single-level
+            // textures at half size; from build 681 the app links d3d11-src.dll for it on such a GPU, so it is one line); a list row's "= 1"
+            // becomes "= 2" after a kill, a row that has "= 2" gets nothing new.
+            let bcKill = report("killed", stage: 3, seconds: 31, matched: ["bc-decode-memory-kill", "bc-half-memory-kill"])
+            var bc = AutoTuneEngine.advance(AutoTuneState(retried: true), report: bcKill, rules: rules, userKeys: [], fingerprint: "b1", log: nil)
+            expect(bc.candidateRule == "bc-decode-memory-kill" && bc.candidate == ["dxmt = d3d11.mipClampBC=1"], "the clamp is the first step (\(bc.candidateRule ?? "nil"))")
+            bc = AutoTuneEngine.advance(bc, report: bcKill, rules: rules, userKeys: [], fingerprint: "b1", log: nil)
+            expect(bc.candidateRule == "bc-half-memory-kill" && bc.candidate == ["env.MADEIRA_MIP_CLAMP_AUTO = 2"],
+                   "killed again with the clamp: value 2 is the next step (\(bc.candidateRule ?? "nil"))")
+            l = AutoTuneEngine.advance(AutoTuneState(retried: true), report: report("killed", stage: 3, seconds: 31, matched: ["bc-half-memory-kill"]),
+                                       rules: rules, userKeys: [], fingerprint: "b2", log: nil, listValues: ["env.MADEIRA_MIP_CLAMP_AUTO": "1"])
+            expect(l.candidate == ["env.MADEIRA_MIP_CLAMP_AUTO = 2"], "a list row's MIP_CLAMP_AUTO = 1 is raised to 2 after a kill")
+            l = AutoTuneEngine.advance(AutoTuneState(retried: true), report: report("killed", stage: 3, seconds: 31, matched: ["bc-half-memory-kill"]),
+                                       rules: rules, userKeys: [], fingerprint: "b3", log: nil,
+                                       listValues: ["env.MADEIRA_MIP_CLAMP_AUTO": "2"])
+            expect(l.status == "stuck" && l.candidate == nil, "a row that already has value 2: nothing new to try")
 
             // Round 625 (owner's item 21, agent E1 S13-c; Hogwarts Legacy GBQRKH): the two window rules may raise the list's exe-window-mb after their
             // own failure (a crash or an early exit, not only a memory kill), only to a larger number, never a user's key.
@@ -1093,6 +1252,28 @@ struct AutoTuneEngineChecks {
             heScan.finish()
             expect(beforeFrame && heScan.facts.errorExits == 2 && heScan.facts.lastErrorExitAfterFrame,
                    "the scanner notes whether the last error exit came after a frame")
+            // (j2) 2026-11-20: after the first frame Wine starts winemenubuilder.exe, which the bundle does not ship; its pseudo-process's
+            // c0000135 exit and child exit are not the game's. The same two lines without Wine's "failed to start" line still count, and a
+            // second pair after one failed start counts too.
+            let wmbFail = "wine: failed to start L\"C:\\\\windows\\\\system32\\\\winemenubuilder.exe\": c0000135\n"
+            let wmbExits = "03e8:err:process:NtTerminateProcess NtTerminateProcess(handle=0xffffffffffffffff, exit_code=0xc0000135) syscalls=0 unix_calls=21967\n"
+                + "[Wine child thread] child exited with code -1073741515\n"
+            let wmbPlayed = "[INFO] detach-wait: presents=900 running=1 elapsed=30s\n"
+            func wmbScan(_ text: String) -> AutoTuneLogScanner {
+                let sc = AutoTuneLogScanner(signals: ueSigs); sc.feed(Data(text.utf8)); sc.finish(); return sc
+            }
+            let wmb = wmbScan(wmbPlayed + wmbFail + wmbExits), wmbBare = wmbScan(wmbPlayed + wmbExits)
+            let wmbTwice = wmbScan(wmbPlayed + wmbFail + wmbExits + wmbExits)
+            expect(wmb.facts.errorExits == 0 && wmbBare.facts.errorExits == 2 && wmbBare.facts.lastErrorExitAfterFrame
+                   && wmbTwice.facts.errorExits == 2,
+                   "a system32 program Wine could not start is no error exit: \(wmb.facts.errorExits), bare \(wmbBare.facts.errorExits), "
+                   + "twice \(wmbTwice.facts.errorExits)")
+            var left = AutoTuneLogFacts(); left.stage = 4; left.frameSeen = true; left.presentsCounted = true; left.presentsLogged = 3000
+            left.sessionPartial = true; left.sessionPlaySeconds = 105; left.lastFootprintMB = 4642
+            var leftCrash = left; leftCrash.errorExits = 2; leftCrash.lastErrorExitAfterFrame = true
+            let leftEnd = AutoTuneSessionEnd(seconds: 136, killed: true, limitMB: 6143)
+            expect(AutoTuneEngine.outcome(leftEnd, left) == "ran" && AutoTuneEngine.outcome(leftEnd, leftCrash) == "crashed",
+                   "105 s of play, then the app went to the background: ran; the same with two error exits after a frame: crashed")
             // (k) round 624, Farming Simulator 22 on Discord: an unhandled host fault with no TEB, no frame for 695 s: hung, not ran by the clock
             var nt = AutoTuneLogFacts(); nt.stage = 5; nt.aliveSeconds = 695; nt.dock = true; nt.machFaultNoTeb = 1; nt.presentsCounted = true
             nt.presentsLogged = 0
@@ -1190,6 +1371,205 @@ struct AutoTuneEngineChecks {
             let trying = AutoTuneEngine.advance(stuck, report: report("crashed", stage: 3, matched: [jumbo]), rules: rules, userKeys: [],
                                                 fingerprint: "w", log: nil)
             expect(trying.skippedNote == nil, "the next session's verdict does not carry the note of the one before")
+        }
+
+        // 14c. Night round 2026-11-11 (agents T3, G5, G2, T1, T2, G10): scoring facts, the partial swap rules, the BC census share,
+        // the known stop's own words, the trial note and the line numbers. The first half of every pair is the case that must still hold.
+        do {
+            func scanned(_ text: String) -> AutoTuneLogScanner {
+                let sc = AutoTuneLogScanner(signals: AutoTuneEngine.signals(rules))
+                sc.feed(Data(text.utf8)); sc.finish()
+                return sc
+            }
+            // (a) T3 S1: a player's own swap-mb keeps the swap tier out no longer; swap-mode and swap-min-mb are the attempt.
+            let kill = report("killed", stage: 3, matched: ["swap-8gb-memory-kill-sure", "swap-8gb-memory-kill"])
+            func next(_ keys: Set<String>) -> AutoTuneState {
+                AutoTuneEngine.advance(AutoTuneState(retried: true, fingerprint: "p"), report: kill, rules: rules, userKeys: keys, fingerprint: "p", log: nil)
+            }
+            let plain = next([]), partial = next(["swap-mb"]), other = next(["swap-mode"]), both = next(["swap-mb", "swap-mode"])
+            expect(plain.candidate == ["swap-mb = 3072", "swap-mode = 2", "swap-min-mb = 1"] && plain.candidateRule == "swap-8gb-memory-kill-sure",
+                   "no user key: the whole swap tier (\(plain.candidate ?? []))")
+            expect(partial.candidate == ["swap-mode = 2", "swap-min-mb = 1"] && partial.candidateRule == "swap-8gb-memory-kill-sure"
+                   && partial.layerLines == ["swap-mode = 2", "swap-min-mb = 1"],
+                   "the player's own swap-mb stays and the other two lines are the attempt (\(partial.candidate ?? []))")
+            expect(other.status == "stuck" && other.candidate == nil && both.status == "stuck" && both.candidate == nil,
+                   "any other key of the rule that the player set still keeps it out")
+            let withRoom = AutoTuneEngine.advance(AutoTuneState(retried: true, fingerprint: "p"),
+                                                  report: { var r = kill; r.freeDiskGB = 1; return r }(), rules: rules, userKeys: ["swap-mb"],
+                                                  fingerprint: "p", log: nil)
+            expect(withRoom.candidate == ["swap-mode = 2", "swap-min-mb = 1"],
+                   "the storage test is about the swap file's size, which the player's own number settles: no 'no room' answer")
+            // (b) T3 S2: the block-compressed textures as a share of the limit.
+            func census(_ kb: Int) -> String {
+                "[device] model=iPhone19,4 idiom=phone os=iOS ram=11570MB available=8172MB cores=6\n"
+                    + "ml992: os_proc_available_memory=7537 MB + phys_footprint=654 MB = 8192 MB (hw.memsize says 11570 MB)\n"
+                    + "err:   [bc-census] ml653   TOTAL logical BC bytes = \(kb / 2)KB\n[bc-census] ml653   TOTAL logical BC bytes = \(kb)KB\n"
+                    + "[footprint] rev=ml358 phys=8141 MB (peak 8141) internal\n"
+            }
+            let big = scanned(census(1_966_080)), small = scanned(census(409_600))
+            let bigReport = AutoTuneEngine.report(AutoTuneSessionEnd(killed: true), big, rules: rules, signals: AutoTuneEngine.signals(rules))
+            let smallReport = AutoTuneEngine.report(AutoTuneSessionEnd(killed: true), small, rules: rules, signals: AutoTuneEngine.signals(rules))
+            expect(big.facts.bcCensusKB == 1_966_080 && bigReport.bcCensusPct == 23 && bigReport.outcome == "killed"
+                   && bigReport.matched.contains("bc-census-share-memory-kill"),
+                   "1.9 GB of BC textures on an 8191 MB limit (23 %) and killed at the limit: the clamp rule matches (\(bigReport.bcCensusPct ?? -1) %)")
+            expect(smallReport.bcCensusPct == 4 && !smallReport.matched.contains("bc-census-share-memory-kill"),
+                   "400 MB (4 %): it does not (the swap tier answers)")
+            expect(AutoTuneEngine.advance(AutoTuneState(retried: true, fingerprint: "p"), report: bigReport, rules: rules, userKeys: [],
+                                          fingerprint: "p", log: nil).candidate == ["dxmt = d3d11.mipClampBC=1"],
+                   "and the attempt is the clamp, before the swap tier")
+            // (c) G5 S3, G5 S14: a game that never drew while the census says a thread waited 30 s for a lock, or a million emulated stores went by.
+            var sw = AutoTuneLogFacts(); sw.stage = 2; sw.aliveSeconds = 240; sw.presentsCounted = true; sw.presentsLogged = 0; sw.srwHangs = 5
+            expect(AutoTuneEngine.outcome(AutoTuneSessionEnd(sawProcess: true, seconds: 240), sw) == "hung"
+                   && AutoTuneEngine.outcome(AutoTuneSessionEnd(killed: true, userSaid: "i-closed"), sw) == "hung",
+                   "the SRW-lock census with no frame: hung, also when the player says they closed it (FTL PHE15B)")
+            var swf = sw; swf.frameSeen = true; swf.stage = 3
+            var swc = sw; swc.unhandled = 1
+            expect(AutoTuneEngine.outcome(AutoTuneSessionEnd(sawProcess: true, seconds: 240), swf) == "ran"
+                   && AutoTuneEngine.outcome(AutoTuneSessionEnd(sawProcess: true, seconds: 240), swc) == "crashed",
+                   "...not once a frame was printed, and a crash keeps its own verdict (Spec Ops HN2342)")
+            var ms = AutoTuneLogFacts(); ms.stage = 3; ms.aliveSeconds = 120; ms.presentsCounted = true; ms.presentsLogged = 0
+            ms.emulatedStoreFaults = 5_000_000; ms.wowRwxPlainUnset = true; ms.unityCrashHandler32 = true
+            expect(ms.monoStoreStorm && AutoTuneEngine.outcome(AutoTuneSessionEnd(killed: true, userSaid: "i-closed"), ms) == "hung"
+                   && AutoTuneEngine.outcome(AutoTuneSessionEnd(sawProcess: true, seconds: 120), ms) == "hung",
+                   "5 million emulated stores of a 32-bit Unity game that never drew: hung (Inscryption 4HZY1P)")
+            var ms2 = ms; ms2.emulatedStoreFaults = 900_000
+            var ms3 = ms; ms3.wowRwxPlainUnset = false
+            var ms4 = ms; ms4.frameSeen = true
+            expect(![ms2, ms3, ms4].contains { $0.monoStoreStorm }, "...not below a million, with the key on, or with a frame (A Short Hike)")
+            // (d) G2 S8: no debugger answered the pool request and the start ended: not a session of the game; a BAD POOL placement is.
+            let stale = scanned("[ERR] [jit-debugger] the pool request was not answered: no debugger is attached. Enable JIT\n"
+                                + "[ERR] JIT pool allocation FAILED \u{2014} not starting Wine.\n")
+            let badPool = scanned("[ERR] BAD POOL: no valid placement after retries.\n[ERR] JIT pool allocation FAILED \u{2014} not starting Wine.\n")
+            expect(stale.facts.wineNeverStarted && AutoTuneEngine.outcome(AutoTuneSessionEnd(sawProcess: true, seconds: 25), stale.facts) == "inconclusive"
+                   && !badPool.facts.wineNeverStarted,
+                   "the stale-debugger stop is not scored; the BAD POOL stop keeps its rules")
+            // (e) G10 S2: the sender's own words are no evidence.
+            let comment = scanned("[user-comment] it says Unhandled exception code c0000005 and [exit-report] status=0xC0000005\nplain line\n")
+            let noComment = scanned("it says Unhandled exception code c0000005\n")
+            expect(comment.facts.unhandled == 0 && comment.facts.exitStatus == nil && noComment.facts.unhandled == 1,
+                   "a [user-comment] line counts nowhere; the same words in the game's log do")
+            // (f) G10 S4: a known stop that carries its own words.
+            let gles = AutoTuneEngine.advance(AutoTuneState(retried: true, fingerprint: "p"),
+                                              report: report("crashed", stage: 3, matched: ["opengl-es-for-desktop-game"]), rules: rules, userKeys: [],
+                                              fingerprint: "p", log: nil)
+            expect(gles.status == "known" && gles.knownLeadText == "Choose another OpenGL backend" && gles.knownAdvice.hasPrefix("Choose another OpenGL backend: "),
+                   "a rule's own lead replaces 'No setting changes this' in the advice (the headline is checked with the app side)")
+            let plainKnown = AutoTuneEngine.advance(AutoTuneState(retried: true, fingerprint: "p"),
+                                                    report: report("crashed", stage: 3, matched: ["steam-stub-exit-8000dead-no-client"]), rules: rules,
+                                                    userKeys: [], fingerprint: "p", log: nil)
+            expect(plainKnown.status == "known" && plainKnown.knownLeadText == nil && plainKnown.knownAdvice.hasPrefix("No setting changes this: "),
+                   "a rule without a lead speaks as before")
+            // (g) T1 S1: why a trial was kept or reverted.
+            var trial = AutoTuneState(); trial.retried = true; trial.fingerprint = "t"
+            trial = AutoTuneEngine.advance(trial, report: report("killed", stage: 3, seconds: 301, matched: ["bc-decode-memory-kill"]), rules: rules, userKeys: [], fingerprint: "t", log: nil)
+            trial = AutoTuneEngine.advance(trial, report: report("killed", stage: 3, seconds: 40, matched: ["bc-decode-memory-kill"]), rules: rules, userKeys: [], fingerprint: "t", log: nil)
+            expect((trial.trialNote ?? "").contains("trial bc-decode-memory-kill") && (trial.trialNote ?? "").hasSuffix("reverted"),
+                   "a decided trial leaves a note with both runs' numbers (\(trial.trialNote ?? "nil"))")
+            let after = AutoTuneEngine.advance(trial, report: report("killed", stage: 3, seconds: 40), rules: rules, userKeys: [], fingerprint: "t", log: nil)
+            expect(after.trialNote == nil, "...and the next verdict does not carry it")
+            // (h) T2 S-DL3: line numbers of what the rules read.
+            let nums = scanned("line one\n\nsecond\n[device] gpu=A bc=0\n[bc-decode] ml679 x\n")
+            expect(nums.lineCount == 5, "the scanner counts the physical lines, empty ones too (\(nums.lineCount))")
+        }
+
+        // 14c. Round 2026-11-11 (G3 S5/S6; DRAGON BALL FighterZ EWFEK0: twinapi.appcore, then msvcp_win; Dolphin 5ZT354: qwave, then bluetoothapis):
+        // env.MADEIRA_OPTIN_DLLS is a list a later rule adds to; every other key is still replaced, and a line with nothing kept before it is as it was.
+        do {
+            let o = AutoTuneState.optinKey
+            expect(AutoTuneState.merge(["\(o) = twinapi.appcore"], ["\(o) = msvcp_win"]) == ["\(o) = twinapi.appcore,msvcp_win"],
+                   "a second opt-in DLL rule adds its name to the kept one (DRAGON BALL FighterZ)")
+            expect(AutoTuneState.merge(["x = 1", "\(o) = qwave"], ["\(o) = bluetoothapis", "y = 2"]) == ["x = 1", "\(o) = qwave,bluetoothapis", "y = 2"],
+                   "the other kept lines stay and the other candidate lines follow (Dolphin)")
+            expect(AutoTuneState.merge(["\(o) = tbs"], ["\(o) = TBS, ntdsapi;evr"]) == ["\(o) = tbs,ntdsapi,evr"],
+                   "a name that is kept already is not added again (without case), and commas, semicolons and spaces all separate names")
+            expect(AutoTuneState.merge(["x = 1"], ["\(o) = a, b"]) == ["x = 1", "\(o) = a, b"],
+                   "a candidate opt-in line with no kept one before it goes in as it is")
+            expect(AutoTuneState.merge(["swap-mb = 2048", "\(o) = a"], ["swap-mb = 3072"]) == ["\(o) = a", "swap-mb = 3072"],
+                   "any other key is replaced, and a kept opt-in line survives a candidate without one")
+            var ost = AutoTuneState(); ost.retried = true; ost.fingerprint = "o"
+            ost.kept = ["\(o) = twinapi.appcore"]; ost.candidate = ["\(o) = msvcp_win"]; ost.candidateRule = "test-msvcp"
+            ost.best = report("crashed", stage: 3)
+            expect(ost.layerLines == ["\(o) = twinapi.appcore,msvcp_win"], "the layer file of the second attempt carries both names")
+            let oadv = AutoTuneEngine.advance(ost, report: report("crashed", stage: 4, seconds: 60), rules: rules, userKeys: [], fingerprint: "o", log: nil)
+            expect(oadv.kept == ["\(o) = twinapi.appcore,msvcp_win"] && oadv.attempts.last?.kept == true,
+                   "an attempt that got further keeps both names (\(oadv.kept))")
+            // the rule that brings the second name is a new try, not "a key auto-tune kept" (before the change: stuck)
+            let second = AutoTuneRule(id: "test-optin-second", lines: ["\(o) = msvcp_win"], priority: 10,
+                                      all: [AutoTuneSignal(has: ["only in the opt-in test"])], noRetry: true, reason: "test")
+            var kst = AutoTuneState(); kst.retried = true; kst.fingerprint = "q"; kst.kept = ["\(o) = twinapi.appcore"]
+            let q1 = AutoTuneEngine.advance(kst, report: report("crashed", stage: 3, matched: [second.id]), rules: rules + [second], userKeys: [],
+                                            fingerprint: "q", log: nil)
+            expect(q1.status == "trying" && q1.candidate == ["\(o) = msvcp_win"] && q1.layerLines == ["\(o) = twinapi.appcore,msvcp_win"],
+                   "a second opt-in DLL rule is tried on top of the kept name, and the layer carries both (\(q1.status) \(q1.layerLines))")
+            kst.kept = ["\(o) = twinapi.appcore,MSVCP_WIN"]
+            let q2 = AutoTuneEngine.advance(kst, report: report("crashed", stage: 3, matched: [second.id]), rules: rules + [second], userKeys: [],
+                                            fingerprint: "q", log: nil)
+            expect(q2.status == "stuck" && q2.skippedNote == "test-optin-second (a key auto-tune kept)",
+                   "a rule whose DLL is kept already is no new try (\(q2.skippedNote ?? "nil"))")
+            let q3 = AutoTuneEngine.advance(kst, report: report("crashed", stage: 3, matched: [second.id]), rules: rules + [second],
+                                            userKeys: ["\(o)"], fingerprint: "q", log: nil)
+            expect(q3.status == "stuck" && q3.skippedNote == "test-optin-second (a key you set)", "the user's own opt-in line is never added to")
+        }
+
+        // 17. Round 670 (owner 2026-11-18, engine review I1): a session that PLAYED but slowly gets a suggestion, never a line by itself.
+        do {
+            let storm = "x64-store-storm-played", line = "env.MADEIRA_X64_RWX_PLAIN = 1"
+            let played = report("ran", stage: 5, seconds: 300, matched: [storm])
+            if let rule = rules.first(where: { $0.id == storm }) {
+                let sigs = AutoTuneEngine.signals([rule]), ones = Array(repeating: 1, count: AutoTuneEngine.signals([rule]).count)
+                expect(AutoTuneEngine.matches(rule, report: report("ran", stage: 5), counts: ones, signals: sigs)
+                       && AutoTuneEngine.matches(rule, report: report("quit", stage: 4), counts: ones, signals: sigs),
+                       "a whenPlayed rule matches a session that played (ran, quit)")
+                expect(!["crashed", "killed", "hung", "exited-early", "inconclusive"].contains { o in
+                           AutoTuneEngine.matches(rule, report: report(o, stage: 3), counts: ones, signals: sigs) },
+                       "and never a failed or inconclusive one: the failure rules stay as they were")
+            } else { expect(false, "the built-in table has \(storm)") }
+            var p = AutoTuneEngine.advance(AutoTuneState(), report: played, rules: rules, userKeys: [], fingerprint: "p", log: nil)
+            expect(p.status == "ok" && p.candidate == nil && p.layerLines.isEmpty && p.suggestion == [line] && p.suggestionRule == storm
+                   && p.asksSuggestion && p.tried.isEmpty,
+                   "it played: status ok, nothing reaches the next start, the line is only suggested (\(p.status) \(p.suggestion ?? []))")
+            // Not now: asked no more, suggested again by the next session that shows it.
+            p.suggestionDeclined = storm
+            p = AutoTuneEngine.advance(p, report: played, rules: rules, userKeys: [], fingerprint: "p", log: nil)
+            expect(p.suggestion == [line] && !p.asksSuggestion && p.layerLines.isEmpty, "after Not now the page keeps it and the result does not ask")
+            // A key the player set, or the recommended list's, keeps it out.
+            let own = AutoTuneEngine.advance(AutoTuneState(), report: played, rules: rules, userKeys: ["env.MADEIRA_X64_RWX_PLAIN"],
+                                             fingerprint: "p", log: nil)
+            let listed = AutoTuneEngine.advance(AutoTuneState(), report: played, rules: rules, userKeys: [], fingerprint: "p", log: nil,
+                                                listValues: ["env.MADEIRA_X64_RWX_PLAIN": "0"])
+            expect(own.suggestion == nil && listed.suggestion == nil && own.status == "ok", "a key the player or the list set is never suggested")
+            // A session that failed takes the suggestion away, and the failure search is as it always was (the unchanged retry first).
+            let failed = AutoTuneEngine.advance(p, report: report("crashed", stage: 3, matched: [cage]), rules: rules, userKeys: [],
+                                                fingerprint: "p", log: nil)
+            expect(failed.suggestion == nil && failed.candidateRule == "retry", "a failure takes the suggestion away and gets its unchanged retry")
+            // Try it next start: the next start's candidate.
+            var t = AutoTuneEngine.advance(AutoTuneState(), report: played, rules: rules, userKeys: [], fingerprint: "p", log: nil)
+            t = AutoTuneEngine.approveSuggestion(t)
+            expect(t.status == "trying" && t.candidate == [line] && t.candidateRule == storm && t.candidatePlayed == true && t.tried == [storm]
+                   && t.layerLines == [line] && t.suggestion == nil, "the yes makes it the next start's line (\(t.status) \(t.layerLines))")
+            // It played again and the storm is gone: kept.
+            let kept = AutoTuneEngine.advance(t, report: report("ran", stage: 5, seconds: 120), rules: rules, userKeys: [], fingerprint: "p", log: nil)
+            expect(kept.status == "found" && kept.kept == [line] && kept.attempts.last?.kept == true && kept.candidatePlayed == nil
+                   && kept.suggestion == nil, "played without the rule's signals: kept (\(kept.status) \(kept.kept))")
+            // It played but the storm is still there: taken back, nothing kept, not suggested again.
+            let still = AutoTuneEngine.advance(t, report: played, rules: rules, userKeys: [], fingerprint: "p", log: nil)
+            expect(still.status == "ok" && still.kept.isEmpty && still.attempts.last?.kept == false && still.suggestionReverted == [line]
+                   && still.suggestion == nil && still.layerLines.isEmpty, "played with the signals still there: taken back (\(still.status))")
+            // It crashed with the line: taken back, the game is where it was, no failure search starts from the line's own failure.
+            let broke = AutoTuneEngine.advance(t, report: report("crashed", stage: 3, matched: [cage]), rules: rules, userKeys: [],
+                                               fingerprint: "p", log: nil)
+            expect(broke.status == "ok" && broke.kept.isEmpty && broke.candidate == nil && broke.suggestionReverted == [line] && broke.layerLines.isEmpty,
+                   "a failure with the suggested line takes it back and leaves the game as it was (\(broke.status) \(broke.candidateRule ?? "-"))")
+            // The next real failure still gets its unchanged retry (the suggested line is no try of a failure's fixes).
+            let after = AutoTuneEngine.advance(still, report: report("crashed", stage: 3, matched: [cage]), rules: rules, userKeys: [],
+                                               fingerprint: "p", log: nil)
+            expect(after.candidateRule == "retry", "a later failure still gets the unchanged retry (\(after.candidateRule ?? "-"))")
+            // A change of the game's own settings starts a new baseline and drops the suggestion.
+            let fresh = AutoTuneEngine.advance(p, report: report("inconclusive", stage: 1), rules: rules, userKeys: [], fingerprint: "q", log: nil)
+            expect(fresh.status == "baseline" && fresh.suggestion == nil, "the player's own change starts over without the suggestion")
+            if let d = try? JSONEncoder().encode(t), let back = try? JSONDecoder().decode(AutoTuneState.self, from: d) {
+                expect(back == t && back.candidatePlayed == true, "a suggested trial's state round-trips through JSON")
+            } else { expect(false, "the suggested trial's state encodes") }
         }
 
         // 15. State survives JSON (the app saves it between sessions).

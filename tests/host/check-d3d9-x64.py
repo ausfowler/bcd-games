@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright 2026 thebcd69 (BCD)
 # BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+# Portions copyright 2026 Russell Barton: code taken from https://github.com/thebcd69/bcd-games (pull request #46 by rbarton124)
+# under GPL-3.0-or-later with the Madeira Converter Exception and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 """DXMT's Direct3D 9 for 64-bit games (env.MADEIRA_D3D9_X64 = dxmt): the wiring and the opt-in gates; no Wine runs.
 
 A 64-bit Direct3D 9 game loads Wine's own d3d9.dll from sysx64, which draws through wined3d's OpenGL backend; BCD has no
@@ -50,7 +52,8 @@ check("the script compiles for arm64ec with llvm-mingw and links with the DXMT r
       "arm64ec-w64-mingw32-clang++" in sh and "-O3 -DNDEBUG" in sh and "-std=c++20" in sh and "-static -Wl,--file-alignment=4096" in sh)
 check("it builds in its own work directory (build/dxmt-d3d9-x64) and ships only d3d9-dxmt.dll",
       'OUT="${D3D9X64_OUT:-$R/build/dxmt-d3d9-x64}"' in sh and 'DEST="$SHIP/d3d9-dxmt.dll"' in sh)
-writes = re.findall(r'^\s*(?:cp|mv)\b[^\n]*', sh, re.M)
+# madeira-bcd (2026-11-15): copies inside the work directory (the [dxmt-shaders] copy of dxmt_command.cpp) are not writes into the bundle
+writes = [w for w in re.findall(r'^\s*(?:cp|mv)\b[^\n]*', sh, re.M) if '"$OUT/' not in w.split()[-1]]
 check("the only copy into the bundle is d3d9-dxmt.dll (through a temporary name)",
       len(writes) == 1 and 'cp "$OUT/d3d9.dll" "$DEST.tmp" && mv -f "$DEST.tmp" "$DEST"' in writes[0])
 check("it never writes d3d9.dll, the i386 farm, the d3d9 shim, d3d9-emulated.dll, d3d11, dxgi or winemetal",
@@ -166,14 +169,18 @@ carry = [r["id"] for r in recs["rules"] if "MADEIRA_D3D9_X64" in json.dumps(r["c
 # 2026-10-24 (ajan23/loglar): MudRunner and Indivisible crash on the NULL result of the failed Direct3DCreate9 as well; their lists carry the line from build 598.
 # Round 602 (ajan41): PICO PARK, Don't Starve Together and A Hat in Time (their own programs fail the same probe) carry the line too, from build 602.
 # Round 624 (agent C): No More Room in Hell's 64-bit Source engine (8E0JH6, Z6VXH7, ZSY2WM) carries the line from build 598, as Counter-Strike: Source.
-check("only Darksiders II Deathinitive Edition's, MudRunner's, Indivisible's, Counter-Strike: Source's, (round 602) PICO PARK's, Don't Starve Together's and A Hat in Time's and (round 624) No More Room in Hell's lists carry the line",
+# Build 652: Far Cry 4's hardware detection reads the Direct3D 9 adapter (Wine's d3d9 without OpenGL gave an empty one); its rule starts with 635.
+check("only Darksiders II Deathinitive Edition's, MudRunner's, Indivisible's, Counter-Strike: Source's, (round 602) PICO PARK's, Don't Starve Together's and A Hat in Time's, (round 624) No More Room in Hell's and (build 652) Far Cry 4's lists carry the line",
       carry == ["darksiders-ii-deathinitive", "mudrunner", "indivisible", "counter-strike-source", "pico-park", "dont-starve-together", "a-hat-in-time",
-                "no-more-room-in-hell", "outlast"])
+                "no-more-room-in-hell", "outlast", "far-cry-4", "baba-is-you",   # night round 2026-11-11 (agent G1 S11): Baba Is You
+                "ultimate-marvel-vs-capcom-3"])   # round 707 (agent M2 S11): UMvC3's 64-bit Direct3D 9 probe fails on Wine's d3d9 without GL
 _nm = next(r for r in recs["rules"] if r["id"] == "no-more-room-in-hell")
 # round 632 (ajan63 W13): v2 adds the opt-in directory listing cache after it, from build 632 (check-game-recommendations.py)
 check("no-more-room-in-hell: the line is from build 598 only, after the standard line",
       _nm["config"][2:4] == ["env.MADEIRA_EC_HOOK_TRACE = 0", {"line": "env.MADEIRA_D3D9_X64 = dxmt", "minBuild": 598}]
-      and _nm["config"][4:] == [{"line": "env.MADEIRA_DIRCACHE = 1", "minBuild": 632}] and _nm["version"] == 2)
+      and _nm["config"][4:] == [{"line": "env.MADEIRA_DIRCACHE = 1", "minBuild": 632}, {"line": "env.MADEIRA_X64_IMAGE_NOCOPY = 1", "minBuild": 652},
+                                {"line": "env.DXMT_D9_VB_RANGE = 1", "minBuild": 710}]   # v4 (build 711): the vertex range of Resident Evil 4's change
+      and _nm["version"] == 4)   # v3 (night round 2026-11-11, agent T2 S-NM1): the steamclient64.dll copy that the translation pool could not hold
 for _id in ("pico-park", "dont-starve-together", "a-hat-in-time"):
     r_ = next(r for r in recs["rules"] if r["id"] == _id)
     # round 630 (agent A1 S9): Don't Starve Together v2 also skips DirectX's setup in its one-time installs, from build 626
@@ -181,9 +188,10 @@ for _id in ("pico-park", "dont-starve-together", "a-hat-in-time"):
     check(f"{_id}: the line is from build 602 only, after the standard line",
           r_["config"][2:] == ["env.MADEIRA_EC_HOOK_TRACE = 0", {"line": "env.MADEIRA_D3D9_X64 = dxmt", "minBuild": 602}] + extra
           and r_["version"] == (2 if extra else 1))
-for _id in ("mudrunner", "indivisible"):
+# round 714 (agent G2 S5): MudRunner v2 adds the Epic host start after it
+for _id, extra in (("mudrunner", [{"line": "env.BCD_EPIC_HOST_START = 1", "minBuild": 598}]), ("indivisible", [])):
     r_ = next(r for r in recs["rules"] if r["id"] == _id)
-    check(f"{_id}: the line is from build 598 only, after the standard line", r_["config"][2:] == ["env.MADEIRA_EC_HOOK_TRACE = 0", {"line": "env.MADEIRA_D3D9_X64 = dxmt", "minBuild": 598}])
+    check(f"{_id}: the line is from build 598 only, after the standard line", r_["config"][2:] == ["env.MADEIRA_EC_HOOK_TRACE = 0", {"line": "env.MADEIRA_D3D9_X64 = dxmt", "minBuild": 598}] + extra)
 css = next(r for r in recs["rules"] if r["id"] == "counter-strike-source")
 # round 632 (ajan63 W13): v2 adds the opt-in directory listing cache after the line, from build 632
 check("Counter-Strike: Source (round 2026-10-24): Steam 240, the folder and cstrike_win64.exe, the line from build 598 only (v2: + the directory cache from 632)",
@@ -191,8 +199,9 @@ check("Counter-Strike: Source (round 2026-10-24): Steam 240, the folder and cstr
       and css["config"] == ["# BCD's recommended settings for Counter-Strike: Source.",
                             "# Reset to Recommended, at the bottom of the game's settings, brings them back.",
                             "env.MADEIRA_EC_HOOK_TRACE = 0", {"line": "env.MADEIRA_D3D9_X64 = dxmt", "minBuild": 598},
-                            {"line": "env.MADEIRA_DIRCACHE = 1", "minBuild": 632}]
-      and css["version"] == 2)
+                            {"line": "env.MADEIRA_DIRCACHE = 1", "minBuild": 632},
+                            {"line": "env.DXMT_D9_VB_RANGE = 1", "minBuild": 710}]   # v3 (build 711): the vertex range of Resident Evil 4's change
+      and css["version"] == 3)
 ds = next(r for r in recs["rules"] if r["id"] == "darksiders-ii-deathinitive")
 check("its match is Steam 388410, the folder and darksiders2.exe; the line is from build 595 only",
       ds["match"] == {"steamAppIDs": [388410], "steamFolders": ["darksiders ii deathinitive edition"], "programs": [{"name": "darksiders2.exe"}]}
@@ -207,7 +216,14 @@ others = [r["id"] for r in recs["rules"] if r["id"] not in ("darksiders-ii-death
                                                            "grand-theft-auto-iii", "postal-2", "hotline-miami", "max-payne-2",   # these four and red-faction: env.MADEIRA_D3D8 = d3d9
                                                            "red-faction", "no-more-room-in-hell", "outlast",
                                                            "fallout-3",   # round 624: Fallout 3 carries New Vegas's D3D9 last-calls ring
-                                                           "goldsrc-hl-exe")   # round 630 (O3 S14): the Half-Life engine's last-calls ring
+                                                           "goldsrc-hl-exe",   # round 630 (O3 S14): the Half-Life engine's last-calls ring
+                                                           "grand-theft-auto-vice-city", "battlefield-1942", "mafia-classic", "hitman-contracts",   # night round 2026-11-11: env.MADEIRA_D3D8 = d3d9
+                                                           "baba-is-you",   # night round 2026-11-11 (G1 S11): a 64-bit Direct3D 9 game of an installed copy
+                                                           "need-for-speed-shift",   # night round 2026-11-11 (G8 S13, D S19): the last-calls ring
+                                                           "far-cry-4",   # build 652: env.MADEIRA_D3D9_X64 = dxmt
+                                                           "final-fantasy-xiii", "anodyne",   # round 668: the D3D9 last-calls ring (FF XIII K1 S6, Anodyne T1)
+                                                           "thief-deadly-shadows",   # round 677 (A1 S11): env.MADEIRA_D3D8 = d3d9
+                                                           "dont-starve", "ultimate-marvel-vs-capcom-3")   # round 707: Don't Starve's env.MADEIRA_D3D9 = emulated (G1 S10), UMvC3's D3D9_X64
           and "d3d9" in json.dumps(r["config"]).lower()]
 check("no other list names d3d9 (the Direct3D 9 default of build 602 comes from the game's folder, BCDGraphicsDefaults.swift, not from a list)", others == [])
 print("note: the list's own version is not bumped here (the release does it); the rule's lines carry minBuild 595, so older builds skip it")

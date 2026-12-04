@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright 2026 thebcd69 (BCD)
 // BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+// Portions copyright 2026 Russell Barton: code taken from https://github.com/thebcd69/bcd-games (pull request #46 by rbarton124)
+// under GPL-3.0-or-later with the Madeira Converter Exception and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
+// Portions copyright 2026 Paulo Eduardo Correa (pauloec): the native iPhone Duo interface (Liquid Glass, system tabs, controller navigation, Windows desktop on Home), from thebcd69/bcd-games pull request #43; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 
 import Combine
 import Foundation
@@ -45,6 +48,8 @@ struct BCDSessionLiveLayer: View {
     private var watchers = Set<AnyCancellable>()
     private var startingTimer: Timer?
     private var startingGame: BCDGame?
+    /// Round 669 (agent B S13): since when the Dock's Steam sign-in has been under way without an answer.
+    private var dockSignInSince: Date?
     private var hudLive: BCDHUDLive?
     private var logWatch: AnyCancellable?
     private var menuSource: BCDLibraryMenuSource?
@@ -52,12 +57,14 @@ struct BCDSessionLiveLayer: View {
     init() {
         // @Published announces a change before it is stored: read the model a moment later.
         let changes: [AnyPublisher<Void, Never>] = [
+            model.$desktopHome.map { _ in () }.eraseToAnyPublisher(),
             model.$launching.map { _ in () }.eraseToAnyPublisher(),
             model.$menu.map { _ in () }.eraseToAnyPublisher(),
             model.$performance.map { _ in () }.eraseToAnyPublisher(),
             BCDHUDState.shared.$setup.map { _ in () }.eraseToAnyPublisher(),
             BCDHUDState.shared.$moving.map { _ in () }.eraseToAnyPublisher(),
             model.$sessionMessage.map { _ in () }.eraseToAnyPublisher(),
+            model.$poolWait.map { _ in () }.eraseToAnyPublisher(),   // night round 2026-11-11 (M7): the pool request's line on the starting screen
             model.$liveLogs.map { _ in () }.eraseToAnyPublisher(),
             model.$launchLogs.map { _ in () }.eraseToAnyPublisher(),
             model.$launchSlow.map { _ in () }.eraseToAnyPublisher(),
@@ -70,6 +77,11 @@ struct BCDSessionLiveLayer: View {
         Publishers.MergeMany(changes)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.refresh() }
+            .store(in: &watchers)
+        // Round 707 (G1-S15): the menu's quit row becomes "End the game now" 45 s after a Close that did nothing; a menu that is open shows it at once.
+        model.$forceEnd.dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.hud.menu?.changed() }
             .store(in: &watchers)
     }
 
@@ -88,7 +100,7 @@ struct BCDSessionLiveLayer: View {
     // MARK: What is on screen
 
     private func refresh() {
-        let running = model.current != nil
+        let running = model.current != nil && !model.desktopHome
         hud.message = running ? model.sessionMessage : ""
         hud.showsMenuButton = running && !model.launching
         if running && model.launching { startStarting() } else { stopStarting() }
@@ -102,6 +114,7 @@ struct BCDSessionLiveLayer: View {
 
     private func startStarting() {
         guard hud.starting == nil else { return }
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { LogStore.shared.log("[hint] low-power-mode: the starting screen says so") }   // night round 2026-11-11 (A5 S12)
         startingGame = BCDLiveSessionArt.game(for: model.activeEntry, dockAppID: dock.appID)
         hud.starting = BCDStartingFeed(startingInfo())
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
@@ -139,7 +152,8 @@ struct BCDSessionLiveLayer: View {
         } else if dock.active {
             let progress = DockInstallers.poll(drive: MadeiraDock.drive)
             let hostDue = DockInstallers.finishedAt ?? model.launchStartedAt
-            let read = BCDDockStart.read(MadeiraDock.pollReport().fields, installers: DockInstallers.script != nil,
+            let fields = MadeiraDock.pollReport().fields
+            let read = BCDDockStart.read(fields, installers: DockInstallers.script != nil,
                                          installerProgress: progress, installsFinished: DockInstallers.finishedAt != nil,
                                          waited: Date().timeIntervalSince(hostDue),
                                          restartHint: DockInstallers.installsOnly ? DockInstallers.closingCountdown() : nil)
@@ -147,6 +161,16 @@ struct BCDSessionLiveLayer: View {
             info.steps = BCDDockStart.steps
             info.notes = read.notes
             if let note = DockInstallers.note { info.notes.append(BCDStartNote(id: "installs-note", text: note)) }
+            // Round 669 (agent B S13; Dungeon Rampage BCPPC5, 12 of its 13 logs): Valve's client sent its sign-in and never got an answer (its
+            // connections to Steam's servers did not finish), and the screen said "Signing you in to Steam…" for minutes.
+            if BCDDockStart.signingIn(fields) {
+                if dockSignInSince == nil { dockSignInSince = Date() }
+            } else {
+                dockSignInSince = nil
+            }
+            if let since = dockSignInSince, Date().timeIntervalSince(since) >= BCDDockStart.signInSlowAfter {
+                info.notes.append(BCDStartNote(id: "signin-slow", text: BCDDockStart.signInSlowText, tone: .warm))
+            }
             if dock.attention {
                 info.notes.append(BCDStartNote(id: "attention", text: "A Steam window may need an answer. Show desktop to see it.",
                                                tone: .warm))
@@ -163,10 +187,19 @@ struct BCDSessionLiveLayer: View {
                                                tone: .warm))
             }
         }
+        // Night round 2026-11-11 (M7; StikJITHelper.announceRiskyRequest and the request watch): while BCD waits for the debugger's answer to the
+        // JIT memory request, on the risky path before the request and after 30 s without an answer, the starting screen says what it waits for.
+        if let words = model.poolWait {
+            info.notes.append(BCDStartNote(id: "pool-wait", text: words, tone: .warm))
+        }
         // madeira-bcd (round 624, agent D2 S2; YX66TX): the first start of a Windows desktop that is the library's only entry says, once, how a
         // game gets there (BCDDesktopHint, armed by the library's start).
         if BCDDesktopHint.armed, model.activeEntry?.desktop == true {
             info.notes.append(BCDStartNote(id: "desktop-empty", text: BCDDesktopHint.text))
+        }
+        // Night round 2026-11-11 (A5 S12): Low Power Mode is on (the one-time log line is in startStarting).
+        if ProcessInfo.processInfo.isLowPowerModeEnabled, dock.failure == nil {
+            info.notes.append(BCDStartNote(id: "low-power", text: BCDStartHints.lowPower, tone: .warm))
         }
         // madeira-bcd (round 624, agent N S14; FWXFQ1): a start left for another app within seconds is paused by iOS and may be closed.
         if dock.failure == nil && info.seconds < BCDCrashRules.shortStart {
@@ -220,7 +253,7 @@ struct BCDSessionLiveLayer: View {
         menuSource?.dispose()
         menuSource = nil
         hud.menu = nil
-        LibraryController.shared.configure(enabled: true, ownsInput: false)
+        LibraryController.shared.configure(enabled: true, ownsInput: BCDDuoFeatures.active && (model.desktopHome || model.current == nil))   // the native Duo interface owns the pad at BCD Home; otherwise as before (the game's)
         if save { model.saveCurrentProfile() }
     }
 
@@ -230,7 +263,7 @@ struct BCDSessionLiveLayer: View {
     /// LibraryController's commands: Back + Start (and, opted in, a held Home button) open and
     /// close the menu; while it is open the D-pad, A, B and the shoulders drive it.
     func command(_ name: String) {
-        guard model.current != nil else { return }
+        guard model.current != nil, !model.desktopHome else { return }
         if name == "menu" || name == "home" {
             if model.menu { model.menu = false } else { model.showMenu() }
             return
@@ -243,7 +276,12 @@ struct BCDSessionLiveLayer: View {
 
     // MARK: Touch regions (ControlsWindow lets these through to the layer)
 
-    func menuButtonFrame(_ frame: CGRect) { model.menuButtonRect = frame }
+    func menuButtonFrame(_ frame: CGRect) {
+        // A retiring SwiftUI layer must not erase its replacement's live hit region.
+        if BCDDuoFeatures.active && frame.isEmpty { return }
+        model.menuButtonRect = frame
+        if BCDDuoFeatures.active { LogStore.shared.log("[session-menu] hit region \(frame)") }
+    }
     func overlayFrame(_ frame: CGRect) { model.performanceRect = frame }
 
     // MARK: Overlay and log
@@ -378,6 +416,7 @@ struct BCDSessionLiveLayer: View {
 
     func dispose() {
         BCDMenuMore.menuClosed()   // madeira-bcd (round 604): the Windows and Task Manager pages stop their timers
+        DockFriendsMenu.menuClosed()   // madeira-bcd (Steam Friends): the Friends page's timer stops
         pageShown(nil)
         watchers.removeAll()
     }
@@ -417,13 +456,54 @@ struct BCDSessionLiveLayer: View {
                        symbol: "keyboard", kind: .action()),
             BCDExtraKeysMenu.row(),   // madeira-bcd (2026-10-25, round 603): the key bar over the game
         ]))
+        if BCDDuoFeatures.active, model.activeEntry?.desktop == true {
+            out.append(BCDMenuSection(id: "home", rows: [BCDMenuRow(id: "desktop.home", title: "BCD Home", detail: "Keep Windows running in the background.", symbol: "house", kind: .action())]))
+        }
         if let cloud = cloudSection { out.append(cloud) }
+        // madeira-bcd (Steam Friends, default off): a BCD Dock session started with a Friends status chosen in Settings › Accounts › Steam
+        // has a Friends page while Dock's list is current (DockFriendsMenu.swift); nil, and nothing read, in every other session.
+        if let friends = DockFriendsMenu.section() { out.append(friends) }
+        if model.activeEntry?.desktop == true, !BCDDuoFeatures.active, MadeiraConfig.flag("MADEIRA_DESKTOP_CLOSE") {
+            // night round 2026-11-11 (A4 S1): the Windows desktop has no game to quit; Close asks its programs to close and ends the session
+            // (LibraryModel.watchDesktopClose). The words are DesktopExitRules' (Library.swift); the preview app keeps copies. The native Duo interface
+            // (default off) keeps its own "Close Windows" row and quit path.
+            out.append(BCDMenuSection(id: "quit", rows: [
+                BCDMenuRow(id: "quit", title: DesktopExitRules.menuTitle, detail: DesktopExitRules.menuDetail, symbol: "stop.circle",
+                           kind: .action(destructive: true),
+                           confirm: BCDConfirm(title: DesktopExitRules.menuConfirmTitle, message: DesktopExitRules.menuConfirmMessage,
+                                               answers: [.init(id: "quit", title: DesktopExitRules.menuAnswer, destructive: true)])),
+            ]))
+            return out
+        }
+        // Round 707 (G1-S15; Hollow Knight DEQCHZ): a game that ignored Close for 45 s (LibraryModel.watchForceEnd, SessionForceEnd.swift).
+        switch model.forceEnd {
+        case .offered:
+            out.append(BCDMenuSection(id: "quit", rows: [
+                BCDMenuRow(id: "quit", title: SessionForceEnd.menuTitle, detail: SessionForceEnd.menuDetail, symbol: "xmark.octagon",
+                           kind: .action(destructive: true),
+                           confirm: BCDConfirm(title: SessionForceEnd.confirmTitle, message: SessionForceEnd.confirmMessage,
+                                               answers: [.init(id: "force", title: SessionForceEnd.answerTitle, destructive: true)])),
+            ]))
+            return out
+        case .ending:
+            out.append(BCDMenuSection(id: "quit", rows: [
+                BCDMenuRow(id: "quit.ending", title: SessionForceEnd.endingWords, symbol: "hourglass", kind: .note(.soft)),
+            ]))
+            return out
+        case .stuck:
+            out.append(BCDMenuSection(id: "quit", rows: [
+                BCDMenuRow(id: "quit.stuck", title: SessionForceEnd.stuckWords, symbol: "exclamationmark.triangle.fill", kind: .note(.warm)),
+            ]))
+            return out
+        case .none:
+            break
+        }
         out.append(BCDMenuSection(id: "quit", rows: [
-            BCDMenuRow(id: "quit", title: "Quit game", detail: "Progress you haven't saved is lost.", symbol: "stop.circle",
+            BCDMenuRow(id: "quit", title: BCDDuoFeatures.active && model.activeEntry?.desktop == true ? "Close Windows" : "Quit game", detail: "Progress you haven't saved is lost.", symbol: "stop.circle",
                        kind: .action(destructive: true),
                        confirm: BCDConfirm(title: "Quit the game?",
-                                           message: "BCD asks the game to close, as Alt+F4 does. What you haven't saved is lost, and the game may ask you to confirm.",
-                                           answers: [.init(id: "quit", title: "Quit game", destructive: true)])),
+                                           message: BCDDuoFeatures.active && model.activeEntry?.desktop == true ? "Close all Windows programs and return to BCD Home. Save your work first; unsaved changes will be lost." : "BCD asks the game to close, as Alt+F4 does. What you haven't saved is lost, and the game may ask you to confirm.",
+                                           answers: [.init(id: "quit", title: BCDDuoFeatures.active && model.activeEntry?.desktop == true ? "Close Windows" : "Quit game", destructive: true)])),
         ]))
         return out
     }
@@ -597,6 +677,7 @@ struct BCDSessionLiveLayer: View {
 
     func page(_ id: String) -> BCDMenuPage? {
         if let own = BCDMenuMore.page(id) { return own }   // madeira-bcd (round 604)
+        if let friends = DockFriendsMenu.page(id) { return friends }   // madeira-bcd (Steam Friends)
         if BCDInputMenu.handles(id) { return BCDInputMenuLive.page(id, model.activeEntry) }   // madeira-bcd (2026-10-25, round 604)
         switch id {
         case "binds": return bindsPage
@@ -616,6 +697,7 @@ struct BCDSessionLiveLayer: View {
 
     func pageShown(_ id: String?) {
         BCDMenuMore.pageShown(id) { [weak self] in self?.menu?.changed() }   // madeira-bcd (round 604): the Windows and Task Manager pages keep themselves fresh while open
+        DockFriendsMenu.pageShown(id) { [weak self] in self?.menu?.changed() }   // madeira-bcd (Steam Friends): the Friends page follows Dock's list while open
         let wantLog = id == "log"
         guard wantLog != logShown else { return }
         logShown = wantLog
@@ -640,6 +722,7 @@ struct BCDSessionLiveLayer: View {
         if BCDInputMenu.handles(row), BCDInputMenuLive.act(row) { menu?.changed(); return }   // madeira-bcd (2026-10-25, round 604): choosing a controller for a player
         switch row {
         case "resume": close()
+        case "desktop.home": model.showDesktopHome()
         case "keyboard":
             model.menu = false
             LibraryKeyboard.show()
@@ -681,6 +764,7 @@ struct BCDSessionLiveLayer: View {
 
     func choose(_ row: String, _ value: String) {
         if BCDMenuMore.handles(row) { return BCDMenuMore.choose(row, value) { [weak self] in self?.menu?.changed() } }   // madeira-bcd (round 604)
+        if DockFriendsMenu.handles(row) { return DockFriendsMenu.choose(row, value) }   // madeira-bcd (Steam Friends): the status chips
         if BCDInputMenu.handles(row) { return BCDInputMenuLive.change(row, value, entry: model.activeEntry) }   // madeira-bcd (2026-10-25, round 604)
         if BCDHUDMenu.owns(row) { return applyHUD(BCDHUDMenu.choose(row, value, BCDHUDState.shared.setup, screen: hudScreen)) }
         switch row {
@@ -726,9 +810,11 @@ struct BCDSessionLiveLayer: View {
 
     func answer(_ row: String, _ answer: String) {
         if BCDMenuMore.handles(row) { return BCDMenuMore.answer(row, answer) { [weak self] in self?.menu?.changed() } }   // madeira-bcd (round 604)
+        if DockFriendsMenu.handles(row) { return DockFriendsMenu.answer(row, answer) }   // madeira-bcd (Steam Friends): Accept, Join, Invite
         if BCDHUDMenu.owns(row) { return applyHUD(BCDHUDMenu.answer(row, answer, BCDHUDState.shared.setup)) }
         switch (row, answer) {
         case ("quit", "quit"): model.requestQuit()
+        case ("quit", "force"): model.endGameNow()   // round 707 (G1-S15): offered only after a Close that did nothing for 45 s
         case ("cloud.replace", "replace"): uploadAndClose(replace: true)
         default: break
         }
@@ -760,7 +846,7 @@ struct BCDSessionLiveLayer: View {
         let session = GamepadInput.sessionHIDKind
         switch mode {
         case "hid": return session != nil
-        case "dualsense", "generic": return session == mode
+        case "dualsense", "generic", "xbox360": return session == mode
         default: return session == nil
         }
     }
@@ -781,12 +867,15 @@ struct BCDSessionLiveLayer: View {
         switch GamepadInput.sessionHIDKind ?? "" {
         case "dualsense": session = "a DualSense (HID)"
         case "generic": session = "a HID gamepad"
+        case "xbox360": session = "an XInput pad that is also listed as an Xbox 360 controller"
         default: session = "an XInput pad"
         }
         return "This session shows player 1 as \(session). A game looks for its controllers when it starts, so a change "
             + "applies from its next start. The Xbox controller (XInput) is what almost every game knows; a 360 and an One are the same to it. "
             + "DualSense shows Sony's PC games the controller they look for, Generic gamepad is what DirectInput games list, and The controller "
             + "itself is a DualSense when the paired one is and a generic gamepad otherwise; a game that reads only XInput then sees no controller. "
+            + "Xbox 360 controller keeps the XInput pad and adds the device Windows lists for one, for a game that shows no controller under the "
+            + "Xbox choice although it supports one (Far Cry 4). "
             // Round 630 (agent T1 S7; GTA V Legacy D3QR11 on Generic gamepad: touch and buttons did nothing). Text only.
             + "If the buttons do nothing in a game, choose the Xbox controller (XInput)."
     }
@@ -1389,7 +1478,7 @@ struct BCDDeskSessionMenu: View {
 
     static func show(title: String) {
         guard window == nil else { return }
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scenes = UIApplication.shared.bcdAppScenes
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }
         let w = UIWindow(windowScene: scene)
         // Above the touch-controls window (+101) and the joystick pad (+100).

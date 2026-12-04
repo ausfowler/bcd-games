@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Jfishin, 125hz
 // Madeira Converter Exception: see LICENSE-EXCEPTION.md
+// Portions copyright 2026 NevesHenry: ContentHostHealth's rotation, taken from https://github.com/willfaust/Madeira (pull request #620, commit ffd0ae51), November 2026.
 // Modified by BCD (thebcd69), 2026-10-22: Steam DLC support (BCDSteamDLC/): `install(... dlc:)` takes the depots of the DLC the
 // player chose and records them; without DLC (`SteamDLCRequest.none`, the default) it is the install it was.
 // Portions copyright 2026 ft7t8drgwf-wq and llamajose: code taken from https://github.com/willfaust/Madeira (pull requests #490, #491, #493, #505 and #524)
 // under GPL-3.0-or-later and modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
+// Portions copyright 2026 Connor Gow: code taken from https://github.com/willfaust/Madeira (pull request #464: the check of files already
+// on disk, the free space read on external drives) under GPL-3.0-or-later and modified for BCD in November 2026 (also in the Workshop's
+// downloads, beside BCD's downloads from a PC on the network). See THIRD-PARTY-NOTICES.md.
 //
 // Derived from Jfishin's Madeira Steam client, used in Madeira with the
 // author's permission (see docs/STEAM_SIGNIN.md, "Provenance"). Substantially
@@ -33,13 +37,19 @@ import CommonCrypto
 
 /// Progress for one application install, across all of its depots.
 struct SteamDownloadProgress: Equatable, Sendable {
-    enum Phase: String, Sendable { case preparing, downloading, finishing }
+    enum Phase: String, Sendable { case preparing, checking, downloading, finishing }
     var phase: Phase = .preparing
     /// Compressed bytes to fetch for the whole install (all selected depots).
     var totalBytes: UInt64 = 0
     /// Compressed bytes already on disk, including chunks resumed from a
     /// previous attempt.
     var doneBytes: UInt64 = 0
+    /// Part of `doneBytes` that was already on disk and checked by its SHA-1
+    /// (a repair, an update, or a game moved between drives): not downloaded.
+    var reusedBytes: UInt64 = 0
+    /// While checking: bytes of files already on disk read so far, of all.
+    var checkDone: UInt64 = 0
+    var checkTotal: UInt64 = 0
     var bytesPerSecond: Double = 0
     /// Where chunks come from: the PC on this network (its host name) while
     /// it serves this download, nil for Steam's content servers only.
@@ -82,6 +92,9 @@ final class DepotDownloader {
     private let maxConcurrentChunks = 8
     private let attemptsPerChunk = 5
     private let hostPoolSize = 6
+    /// Whether a content server leaves the chunk rotation only after repeated
+    /// failures (ContentHostHealth). Set by the owner from its switch (upstream #620, NevesHenry).
+    var rotatesContentServers = true
 
     private nonisolated static let http: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -107,6 +120,11 @@ final class DepotDownloader {
     init(session: SteamCMSession) {
         self.session = session
     }
+
+    /// madeira-bcd (Porthole port, item 6): asked once before a download's chunks are fetched: how many chunks are in flight for a
+    /// download into this folder when that is fewer than usual. nil keeps the usual number, and it is nil until the app sets it
+    /// (MadeiraApp.swift: BCDDriveGentle's answer under bcd.cfg's drive-gentle-writes = 1; nil without that line).
+    static var gentleChunks: (@Sendable (URL) async -> Int?)?
 
     // MARK: - Public API
 
@@ -158,7 +176,7 @@ final class DepotDownloader {
         // 1. Keys, manifests and per-host authorization for every depot.
         let prepStarted = Date()
         manifestStats = ManifestStats()
-        let health = ContentHostHealth()
+        let health = ContentHostHealth(rotates: rotatesContentServers)
         ChunkDigestCheck.shared.begin()
         let pool = Array(hosts.prefix(hostPoolSize))
         var plans: [DepotPlan] = []
@@ -240,15 +258,21 @@ final class DepotDownloader {
 
         let remaining = prepared.remainingUncompressed
         if remaining > 0 {
-            let values = try? installURL.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            let available = UInt64(max(0, values?.volumeAvailableCapacityForImportantUsage ?? Int64.max))
-            if available < remaining { throw SteamError.insufficientDiskSpace(needed: remaining, available: available) }
+            // Unknown free space does not block the download.
+            if let free = installURL.freeSpace, case let available = UInt64(free), available < remaining { throw SteamError.insufficientDiskSpace(needed: remaining, available: available) }
         }
+
+        // 3a. Files already on disk (a repair, an update, a moved game): each is
+        // read once, front to back in large blocks, a few files at a time, and
+        // only the chunks that do not match are downloaded below.
+        var work = prepared.pending
+        try await checkExisting(plans: plans, prepared: prepared, work: &work, state: &state, report: report)
 
         // 3. Chunks: from a PC on this network first when the player turned that on and one answers (SteamLANPeer), from the content servers for the
         // rest. With the setting off (the default) none of this runs: no lookup, no log line, no network; nothing left to fetch asks no PC either.
+        // Speed counts only what is fetched from here on: bytes resumed or kept by the check are already in doneBytes.
         let peer: SteamPeerChunkSource?
-        if SteamLANSetting.enabled, !prepared.pending.allSatisfy(\.isEmpty) {
+        if SteamLANSetting.enabled, !work.allSatisfy(\.isEmpty) {
             if let source = lanPeerSourceForTests {
                 peer = await source(app.appID)
             } else {
@@ -271,37 +295,38 @@ final class DepotDownloader {
         let started = Date()
         let resumedBytes = state.doneBytes
         var lastReport = Date.distantPast
+        // madeira-bcd (Porthole port, item 6): with bcd.cfg drive-gentle-writes = 1 a slow external drive gets fewer writers
+        // (BCDDriveSpeed.swift); nil, the usual number, in every other case and always without the key.
+        let gentleChunks = await Self.gentleChunks?(installURL)
         for (index, plan) in plans.enumerated() {
             let journal = try JournalWriter(url: prepared.journals[index])
             defer { journal.close() }
-            let work = prepared.pending[index]
+            let work = work[index]
             let paths = prepared.paths[index]
-            let existing = prepared.existing[index]
             // A PC answers many requests on one connection at once (for the depots it serves; the others keep the usual number).
             let maximum = peer?.serves(plan.depotID) == true ? 16 : maxConcurrentChunks, attempts = attemptsPerChunk
-            try await withThrowingTaskGroup(of: (UInt64, UInt64).self) { group in
+            try await withThrowingTaskGroup(of: (UInt64, UInt64, Bool).self) { group in
                 var next = 0
                 func enqueue() {
                     guard next < work.count else { return }
                     let item = work[next]; next += 1
                     let chunk = plan.manifest.files[item.file].chunks[item.chunk]
                     let path = paths[item.file]
-                    let verify = existing[item.file]
                     group.addTask {
-                        if verify, Self.chunkAlreadyPresent(chunk, path: path) { return (item.key, UInt64(chunk.compressedSize)) }
                         try await Self.fetchChunk(chunk, plan: plan, peer: peer, path: path, attempts: attempts, seed: item.file &+ item.chunk)
-                        return (item.key, UInt64(chunk.compressedSize))
+                        return (item.key, UInt64(chunk.compressedSize), false)
                     }
                 }
-                for _ in 0..<min(maximum, work.count) { enqueue() }
-                for try await (key, bytes) in group {
+                for _ in 0..<min(gentleChunks ?? maximum, work.count) { enqueue() }
+                for try await (key, bytes, reused) in group {
                     journal.append(key)
                     state.doneBytes += bytes
+                    if reused { state.reusedBytes += bytes }
                     let now = Date()
                     if now.timeIntervalSince(lastReport) >= 0.25 {
                         lastReport = now
                         let elapsed = now.timeIntervalSince(started)
-                        if elapsed > 1 { state.bytesPerSecond = Double(state.doneBytes - resumedBytes) / elapsed }
+                        if elapsed > 1 { state.bytesPerSecond = Double(state.doneBytes &- resumedBytes) / elapsed }
                         if let peer {
                             state.pcBytes = peer.bytes
                             state.pcDropped = !peer.usable
@@ -315,6 +340,10 @@ final class DepotDownloader {
                     enqueue()
                 }
             }
+        }
+
+        if state.reusedBytes > 0 {
+            SteamLog.event("[steam-depot] checked app=\(app.appID) reused-bytes=\(state.reusedBytes) fetched-bytes=\(state.doneBytes &- resumedBytes)")
         }
 
         // 4. Install record. Sizes come from the manifests; no tree walk.
@@ -580,25 +609,106 @@ final class DepotDownloader {
         }
     }
 
-    // MARK: - Chunks
+    // MARK: - Checking files on disk
 
-    /// A chunk's ID is the SHA-1 of its uncompressed bytes. When a file
-    /// already had content (an update, or a resume without a journal), bytes
-    /// that already match are kept instead of downloaded again.
-    private nonisolated static func chunkAlreadyPresent(_ chunk: DepotManifest.ChunkEntry, path: String) -> Bool {
-        let length = Int(chunk.uncompressedSize)
-        guard chunk.sha.count == Int(CC_SHA1_DIGEST_LENGTH), length > 0,
-              length <= ContentDecryptor.maximumChunkBytes else { return false }
-        let fd = open(path, O_RDONLY)
-        guard fd >= 0 else { return false }
-        defer { close(fd) }
-        var buffer = [UInt8](repeating: 0, count: length)
-        let read = buffer.withUnsafeMutableBytes { pread(fd, $0.baseAddress, length, off_t(chunk.offset)) }
-        guard read == length else { return false }
-        var digest = [UInt8](repeating: 0, count: Int(CC_SHA1_DIGEST_LENGTH))
-        _ = CC_SHA1(buffer, CC_LONG(length), &digest)
-        return Data(digest) == chunk.sha
+    /// Checks every pending chunk of the files that had content before this
+    /// install. Matching chunks are journaled and counted as done; `work`
+    /// keeps only the chunks still to download.
+    private func checkExisting(plans: [DepotPlan], prepared: Prepared, work: inout [[WorkItem]],
+                               state: inout SteamDownloadProgress, report: (SteamDownloadProgress) -> Void) async throws {
+        struct FileCheck: Sendable { let depot: Int; let file: Int; let path: String; let items: [WorkItem]; let chunks: [DepotManifest.ChunkEntry] }
+        var checks: [FileCheck] = []
+        for (index, plan) in plans.enumerated() {
+            var byFile: [Int: [WorkItem]] = [:]
+            for item in work[index] where prepared.existing[index][item.file] { byFile[item.file, default: []].append(item) }
+            for (file, items) in byFile {
+                let chunks = plan.manifest.files[file].chunks
+                let sorted = items.sorted { chunks[$0.chunk].offset < chunks[$1.chunk].offset }
+                checks.append(FileCheck(depot: index, file: file, path: prepared.paths[index][file], items: sorted,
+                                        chunks: sorted.map { chunks[$0.chunk] }))
+            }
+        }
+        guard !checks.isEmpty else { return }
+        let total = checks.reduce(UInt64(0)) { $0 + $1.chunks.reduce(0) { $0 + UInt64($1.uncompressedSize) } }
+        state.phase = .checking; state.checkTotal = total; state.checkDone = 0
+        report(state)
+        // A drive reached through iOS's user-space file system gains little from
+        // more readers at once; this device's own storage takes more.
+        let external = prepared.paths.joined().first { !$0.isEmpty }.map { $0.contains("/LiveFiles/") || $0.contains("/External/") } ?? false
+        let width = external ? 4 : 8
+        let journals = try plans.indices.map { try JournalWriter(url: prepared.journals[$0]) }
+        defer { journals.forEach { $0.close() } }
+        var bad: [[WorkItem]] = plans.map { _ in [] }
+        var keepItems = work
+        let started = Date()
+        var lastReport = Date.distantPast
+        try await withThrowingTaskGroup(of: (FileCheck, [Bool]).self) { group in
+            var next = 0
+            func enqueue() {
+                guard next < checks.count else { return }
+                let check = checks[next]; next += 1
+                group.addTask { (check, try Self.checkFile(check.path, chunks: check.chunks)) }
+            }
+            for _ in 0..<min(width, checks.count) { enqueue() }
+            for try await (check, results) in group {
+                for (i, ok) in results.enumerated() {
+                    let item = check.items[i], chunk = check.chunks[i]
+                    state.checkDone += UInt64(chunk.uncompressedSize)
+                    if ok {
+                        journals[check.depot].append(item.key)
+                        state.doneBytes += UInt64(chunk.compressedSize)
+                        state.reusedBytes += UInt64(chunk.compressedSize)
+                    } else { bad[check.depot].append(item) }
+                }
+                if Date().timeIntervalSince(lastReport) >= 0.25 { lastReport = Date(); report(state) }
+                enqueue()
+            }
+        }
+        // Chunks not checked (new files) stay; checked ones stay only if they failed.
+        for index in plans.indices {
+            let checked = Set(checks.filter { $0.depot == index }.flatMap { $0.items.map(\.key) })
+            let failed = Set(bad[index].map(\.key))
+            keepItems[index] = work[index].filter { !checked.contains($0.key) || failed.contains($0.key) }
+        }
+        work = keepItems
+        let seconds = max(Date().timeIntervalSince(started), 0.001)
+        SteamLog.event("[steam-depot] check files=\(checks.count) read-mb=\(total >> 20) mb-per-s=\(Int(Double(total >> 20) / seconds)) readers=\(width) kept-bytes=\(state.reusedBytes) to-fetch-chunks=\(bad.reduce(0) { $0 + $1.count })")
+        state.phase = .downloading
+        report(state)
     }
+
+    /// Reads one file once, front to back in 16 MB blocks, and compares each
+    /// chunk (sorted by offset) with its SHA-1. A missing or short file fails
+    /// the chunks it cannot supply.
+    private nonisolated static func checkFile(_ path: String, chunks: [DepotManifest.ChunkEntry]) throws -> [Bool] {
+        var results = [Bool](repeating: false, count: chunks.count)
+        let fd = open(path, O_RDONLY)
+        guard fd >= 0 else { return results }
+        defer { close(fd) }
+        _ = fcntl(fd, F_NOCACHE, 1)
+        _ = fcntl(fd, F_RDAHEAD, 1)
+        let blockSize = 16 << 20
+        var block = [UInt8](repeating: 0, count: blockSize)
+        var blockStart: UInt64 = 0, blockLength = 0
+        var digest = [UInt8](repeating: 0, count: Int(CC_SHA1_DIGEST_LENGTH))
+        for (i, chunk) in chunks.enumerated() {
+            if i % 16 == 0 { try Task.checkCancellation() }
+            let length = Int(chunk.uncompressedSize)
+            guard chunk.sha.count == Int(CC_SHA1_DIGEST_LENGTH), length > 0, length <= blockSize else { continue }
+            // Refill when this chunk is not wholly inside the block.
+            if chunk.offset < blockStart || chunk.offset + UInt64(length) > blockStart + UInt64(blockLength) {
+                blockStart = chunk.offset
+                blockLength = block.withUnsafeMutableBytes { max(0, pread(fd, $0.baseAddress, blockSize, off_t(chunk.offset))) }
+                if blockLength < length { continue }
+            }
+            let start = Int(chunk.offset - blockStart)
+            block.withUnsafeBytes { raw in _ = CC_SHA1(raw.baseAddress! + start, CC_LONG(length), &digest) }
+            results[i] = Data(digest) == chunk.sha
+        }
+        return results
+    }
+
+    // MARK: - Chunks
 
     private nonisolated static func fetchChunk(_ chunk: DepotManifest.ChunkEntry, plan: DepotPlan, peer: SteamPeerChunkSource? = nil,
                                                path: String, attempts: Int, seed: Int) async throws {
@@ -1052,7 +1162,7 @@ final class DepotDownloader {
 
         let keyResponse = try CMsgClientGetDepotDecryptionKeyResponse.deserialize(from: response.body)
         // Steam only issues keys for depots this account owns.
-        guard EResult(rawValue: UInt32(keyResponse.eresult))?.isSuccess == true,
+        guard EResult(rawValue: UInt32(bitPattern: keyResponse.eresult))?.isSuccess == true,
               keyResponse.depotEncryptionKey.count == 32 else {
             // BCD DLC: the first of a DLC depot's two tries (under the game's App ID) logs its own line instead (BCDSteamDLCDownload).
             if logRefusal { SteamLog.event("[steam-depot] depot-key refused app=\(appID) depot=\(depotID) eresult=\(keyResponse.eresult)") }
@@ -1296,7 +1406,7 @@ final class DepotDownloader {
 /// (spreading load) and servers that keep failing move to the back of every
 /// chunk's rotation, instead of each chunk rediscovering a bad server.
 /// madeira-bcd (2026-10-22): the SHA-1 of each downloaded chunk against the one the manifest names it by (a chunk's ID is
-/// the SHA-1 of its content, which chunkAlreadyPresent already relies on for updates and resumes). The idea and first code
+/// the SHA-1 of its content, which the check of files already on disk, checkFile, relies on for updates and resumes). The idea and first code
 /// are vancez's (bcd-games pull request #11). By default a mismatch is only counted and logged, and the chunk is written as
 /// before; with refusal on (`enforce`, set by SteamOwnedLibrary from its switch before each download) it is refused like a
 /// bad checksum, so it is fetched again from another server. One install at a time: `begin` resets the counts, the
@@ -1351,23 +1461,42 @@ final class ChunkDigestCheck: @unchecked Sendable {
 }
 
 final class ContentHostHealth: @unchecked Sendable {
+    /// madeira-bcd (upstream pull request #620, NevesHenry, ffd0ae51): a server with only an occasional failure stays
+    /// in the rotation; moving it back after one failure sent every first attempt to the servers with none, and since only a
+    /// server that is tried can recover, the install ended up on one server. Failures after which a server is demoted:
+    static let demoteAfter = 3
+
     private let lock = NSLock()
     private var failures: [String: Int] = [:]
     private var reported = 0
+    private let rotates: Bool
+
+    /// `rotates: false` orders by failure count first, as before (the owner's switch, SteamOwnedLibrary).
+    init(rotates: Bool = true) {
+        self.rotates = rotates
+    }
 
     func order(_ hosts: [String], seed: Int) -> [String] {
         guard !hosts.isEmpty else { return hosts }
         let rotated = (0..<hosts.count).map { hosts[($0 + seed) % hosts.count] }
         lock.lock(); let counts = failures; lock.unlock()
+        let demoteAfter = Self.demoteAfter
+        // Sort key: servers below the demotion point keep the seed rotation;
+        // demoted ones follow, fewest failures first, then in rotation order.
+        func key(_ entry: (offset: Int, element: String)) -> (Int, Int, Int) {
+            let count = counts[entry.element] ?? 0
+            if !rotates { return (count, entry.offset, 0) }
+            return count >= demoteAfter ? (1, count, entry.offset) : (0, 0, entry.offset)
+        }
         return rotated.enumerated()
-            .sorted { ((counts[$0.element] ?? 0), $0.offset) < ((counts[$1.element] ?? 0), $1.offset) }
+            .sorted { key($0) < key($1) }
             .map(\.element)
     }
 
     func recordFailure(_ host: String, reason: String) {
         lock.lock()
         failures[host, default: 0] += 1
-        let report = failures[host] == 3 && reported < 8
+        let report = failures[host] == Self.demoteAfter && reported < 8
         if report { reported += 1 }
         lock.unlock()
         if report {
@@ -1431,6 +1560,23 @@ final class JournalWriter {
     }
 }
 
+extension URL {
+    /// Free bytes on the volume holding this path, or nil when unknown. The
+    /// "important usage" figure is 0 or missing on external drives (exFAT and
+    /// other user-space file systems), so the plain figure and statfs follow.
+    /// Symlinks (drive_c/External/<name>) are resolved to the drive first.
+    public var freeSpace: Int64? {
+        var url = resolvingSymlinksInPath()
+        while !FileManager.default.fileExists(atPath: url.path), url.pathComponents.count > 1 { url.deleteLastPathComponent() }
+        let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 { return important }
+        if let plain = values?.volumeAvailableCapacity, plain > 0 { return Int64(plain) }
+        var info = statfs()
+        if statfs(url.path, &info) == 0, info.f_bavail > 0 { return Int64(info.f_bavail) * Int64(info.f_bsize) }
+        return nil
+    }
+}
+
 // MARK: - Steam Workshop items (BCD, 2026-11-05)
 
 extension DepotDownloader {
@@ -1455,7 +1601,7 @@ extension DepotDownloader {
         var auth: [String: String] = [:]
         for host in pool { auth[host] = await cdnAuthFragment(depotID: appID, appID: appID, host: host) }
         let plan = DepotPlan(depotID: appID, manifestGID: manifestGID, key: key, manifest: manifest, hosts: pool, auth: auth,
-                             declaredSize: UInt64(manifest.totalUncompressedSize), health: ContentHostHealth())
+                             declaredSize: UInt64(manifest.totalUncompressedSize), health: ContentHostHealth(rotates: rotatesContentServers))
         let prepared = try await Task.detached(priority: .userInitiated) {
             try Self.prepare(plans: [plan], installURL: folder, journalDir: journalDir)
         }.value
@@ -1464,15 +1610,16 @@ extension DepotDownloader {
         state.phase = .downloading
         report(state)
         SteamLog.event("[steam-workshop] download begin app=\(appID) item=\(itemID) files=\(prepared.fileCount) bytes=\(prepared.totalUncompressed)")
-        if prepared.remainingUncompressed > 0 {
-            let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            let available = UInt64(max(0, values?.volumeAvailableCapacityForImportantUsage ?? Int64.max))
-            if available < prepared.remainingUncompressed { throw SteamError.insufficientDiskSpace(needed: prepared.remainingUncompressed, available: available) }
+        if let free = folder.freeSpace, UInt64(free) < prepared.remainingUncompressed {
+            throw SteamError.insufficientDiskSpace(needed: prepared.remainingUncompressed, available: UInt64(free))
         }
+        var pending = prepared.pending
+        try await checkExisting(plans: [plan], prepared: prepared, work: &pending, state: &state, report: report)
         let journal = try JournalWriter(url: prepared.journals[0])
         defer { journal.close() }
-        let work = prepared.pending[0], paths = prepared.paths[0], existing = prepared.existing[0]
+        let work = pending[0], paths = prepared.paths[0]
         let attempts = attemptsPerChunk
+        let maximum = await Self.gentleChunks?(folder) ?? maxConcurrentChunks   // madeira-bcd: as in install (nil without the key)
         let started = Date(), resumedBytes = state.doneBytes
         var lastReport = Date.distantPast
         try await withThrowingTaskGroup(of: (UInt64, UInt64).self) { group in
@@ -1482,14 +1629,12 @@ extension DepotDownloader {
                 let item = work[next]; next += 1
                 let chunk = plan.manifest.files[item.file].chunks[item.chunk]
                 let path = paths[item.file]
-                let verify = existing[item.file]
                 group.addTask {
-                    if verify, Self.chunkAlreadyPresent(chunk, path: path) { return (item.key, UInt64(chunk.compressedSize)) }
                     try await Self.fetchChunk(chunk, plan: plan, path: path, attempts: attempts, seed: item.file &+ item.chunk)
                     return (item.key, UInt64(chunk.compressedSize))
                 }
             }
-            for _ in 0..<min(maxConcurrentChunks, work.count) { enqueue() }
+            for _ in 0..<min(maximum, work.count) { enqueue() }
             for try await (key, bytes) in group {
                 journal.append(key)
                 state.doneBytes += bytes

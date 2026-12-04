@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright 2026 thebcd69 (BCD)
 # BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+# Portions copyright 2026 Henrique Rocha (iqui27): the iPhone Duo tabletop pose, from thebcd69/bcd-games pull request #31; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 """BCD's on-screen touch controls and their editor (app/Madeira/BCDTouch*.swift;
 docs/BCD-UI-ARCHITECTURE.md).
 
@@ -132,8 +133,12 @@ for i in range(5):
 # ---- where the controls show -------------------------------------------------------------
 overlay = block(content, "struct TouchControlsOverlay: View {")
 body = block(overlay, "var body: some View {")
-check("private func controls(_ screen: CGSize, session: Bool) -> some View { BCDTouchControlsLive(screen: screen, session: session) }" in overlay,
+controls_fn = block(overlay, "private func controls(_ screen: CGSize, session: Bool) -> some View {")
+check("BCDTouchControlsLive(screen: screen, session: session)" in controls_fn,
       "TouchControlsOverlay draws BCD's controls")
+check("if let area = fold.bottom, !m.editing {" in controls_fn
+      and "BCDTouchControlsLive(screen: area.size, session: session)" in controls_fn,
+      "in iPhone Duo's tabletop pose the controls are laid out below the fold, and the editor keeps the whole screen")
 check("private var topBar: some View { BCDTouchChromeLive() }" in overlay,
       "TouchControlsOverlay's top bar is BCD's bar and editor (over a game outside the library, and while editing)")
 check("MappingPanel(" not in body and "classicTopBar" not in body and "classicControls" not in body,
@@ -180,7 +185,7 @@ check("AnyView(TouchPadSurface(control: control, action: name, changed: changed)
       "controller controls go through the touch gamepad's own surface, as before")
 control = block(src["BCDTouchControls.swift"], "struct BCDTouchControl: View, Equatable {")
 check(".frame(width: size.width, height: size.height)\n            .overlay { if !editing { surface } }" in control
-      and "input.padSurface(control: item.id, name: name)" in control,
+      and "input.padSurface(control: item.id, name: name, latches: item.holds)" in control,
       "a controller control's surface fills its drawn frame (the classic surface's area)")
 inside = block(src["BCDTouchControls.swift"], "override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {")
 check("<= diameter / 2" in inside, "a key control's surface is its circle (the classic face's area)")
@@ -194,9 +199,24 @@ for what, needle in (("a cancelled touch", "override func touchesCancelled"), ("
 
 # ---- locking and layer order (upstream port 2026-10-25) --------------------------------------
 stored = block(content, "struct TouchControl: Codable, Identifiable, Equatable {")
-check("    var locked: Bool?\n    /// madeira-bcd (2026-11-03)" in stored and stored.rstrip().endswith("    var face: Face?\n}"),
-      "the stored control ends with two optional keys, locked and then face (so a layout written before them, "
-      "or with nothing locked and no look, is the same file)")
+check("    var locked: Bool?\n    /// madeira-bcd (2026-11-03)" in stored and "    var face: Face?\n    /// madeira-bcd (build 666" in stored
+      and stored.rstrip().endswith("    var latch: Bool?\n}"),
+      "the stored control ends with three optional keys, locked, face and latch (so a layout written before them, "
+      "or with nothing locked, no look and nothing held, is the same file)")
+check("c.latch = latch ? true : nil" in live and "func setLatch(_ id: UUID, _ on: Bool) { update(id) { $0.latch = on ? true : nil } }" in live,
+      "build 666: Tap to hold is written only when on")
+key_view = block(src["BCDTouchControls.swift"], "final class BCDTouchKeyView: UIView {")
+check("press?.lift()" in block(key_view, "private func lift(_ touches: Set<UITouch>) {")
+      and "press?.end()" in block(key_view, "func finish() {"),
+      "build 666: a key control's lift goes through BCDTouchPress.lift (it holds or lets go); an interruption still lets go")
+check("input.padSurface(control: item.id, name: name, latches: item.holds)" in control and "latches: item.holds) { held, toward in" in control,
+      "build 666: both surfaces get whether the control holds")
+pad_src = (APP / "TouchGamepad.swift").read_text()
+check('view.latches = latches && floatDiameter == nil && action != "LS" && action != "RS"' in pad_src
+      and "if latches && held == nil && fingers.isEmpty { held = finger.owner; continue }" in pad_src
+      and "if swallowed.remove(ObjectIdentifier(touch)) != nil { continue }" in pad_src
+      and "if let owner = held {   // build 666 (issue #45): this press lets the held button go" in pad_src,
+      "build 666: a controller button holds after the lift and lets go at the next press; never a stick")
 check("guard m.editing, let i = m.index(of: m.selected), m.controls[i].locked != true else { return }" in content,
       "the pinch does not resize a locked control")
 check("update(id) { if $0.locked != true { $0.nx = x; $0.ny = y } }" in live
@@ -213,10 +233,13 @@ inspector = block(src["BCDTouchEditor.swift"], "struct BCDTouchInspector: View {
 check("actions.setLocked(item.id, !item.locked)" in inspector and "actions.bringToFront(item.id)" in inspector
       and "actions.sendToBack(item.id)" in inspector and ".disabled(item.locked)" in inspector,
       "the panel has Lock, To front and To back, and a locked control's size and Remove are off")
+check("if item.action.latchable { holdRow }" in inspector and "actions.setLatch(item.id, $0)" in inspector,
+      "build 666: the panel has Tap to hold for a control that can hold")
+check("func setLatch(" in sample, "the preview model takes Tap to hold too")
 
 # ---- the bar over a game outside the library -----------------------------------------------
 bar = block(src["BCDTouchControls.swift"], "struct BCDTouchPlayBar: View {")
-model_hit = block(content, "func hitsInteractive(_ p: CGPoint, in bounds: CGRect, topBar: Bool = true) -> Bool {")
+model_hit = block(content, "func hitsInteractive(_ p: CGPoint, in bounds: CGRect, topBar: Bool = true, controlsArea: CGRect? = nil) -> Bool {")
 check("HStack(spacing: 10)" in bar and ".frame(width: 44, height: 44)" in bar and ".padding(.top, 10)" in bar
       and len(re.findall(r"(?<!func )\bround\(", code(bar))) == 5 and "if showsLayouts { round(" in bar,
       "the bar: 44-point circles 10 apart, 10 down, five with Layouts and four without")
@@ -243,7 +266,7 @@ check("if c.face != nil, let own = c.bcdOwnShape {" in model_hit
       "the overlay window takes a touch in a control's own shape only when it has one; every other control keeps its circle")
 check("if let own { return BCDTouchGeometry.inside(CGPoint(x: dx, y: dy), own, diameter: diameter) }" in inside,
       "a key control with a shape of its own takes touches in that shape on its own surface too")
-check("BCDTouchKeySurface(action: item.action, diameter: Double(diameter), own: item.ownShape, input: input)" in control
+check("BCDTouchKeySurface(action: item.action, diameter: Double(diameter), own: item.ownShape, input: input,\n" in control
       and "custom: item.customShape, words: item.words)" in control
       and "private var size: CGSize { BCDTouchGeometry.size(item.shape, diameter: Double(diameter)) }" in control,
       "a control is drawn, sized and touched in its own shape (BCDTouchItem.shape, ownShape), with its own words")

@@ -122,6 +122,8 @@ import SwiftUI
                 choice("async-submit", "Direct3D 12 command encoding", "", [("", "On the game's thread"), ("1", "On a worker thread")]),
                 choice("fence-chain", "Direct3D 12 GPU sync", "", [("", "One pass after another"), ("6", "Where barriers allow")]),
                 choice(BCDOpenGL.key, "OpenGL", "", BCDOpenGL.choices, note: BCDOpenGL.pageNote),
+                toggle("vulkan", "Vulkan (experimental)",
+                       note: "For a game that needs Vulkan, 64-bit (Detroit: Become Human) or 32-bit: Wine's Vulkan on Metal (MoltenVK), drawn into the game's window. Off, the game finds no Vulkan driver, as before. Takes effect at the game's next start."),
                 toggle("nvidia", "Show the game an NVIDIA card", game.id == "271590",
                        note: "For games that stop with \"no graphics card\": Windows then reports an NVIDIA card and driver."),
             ]),
@@ -132,7 +134,7 @@ import SwiftUI
                 toggle("winevcrt", "Wine's C++ runtime"),
                 BCDGameSetting(id: "fastsync", title: "Fast synchronization", kind: .toggle, value: "1", defaultValue: "1",
                                note: "Fastsync handles this game's events inside its own process.",
-                               locked: "This belongs to Fastsync: choose it in Settings › Memory & sync to change it."),
+                               locked: "This belongs to Fastsync: choose it in Settings › Memory & performance to change it."),
             ]),
             BCDGameSettingGroup(id: "controls", title: "Controls", symbol: "gamecontroller", settings: [
                 toggle("touch", "Touch controls", note: "Buttons on the screen over the game."),

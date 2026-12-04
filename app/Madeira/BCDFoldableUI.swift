@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright 2026 thebcd69 (BCD)
 // BCD Material: additional terms under GPL-3.0 section 7 apply; see LICENSE-BCD.md.
+// Portions copyright 2026 Paulo Eduardo Correa (pauloec): the native iPhone Duo interface (Liquid Glass, system tabs, controller navigation, Windows desktop on Home), from thebcd69/bcd-games pull request #43; GPL-3.0-only, modified for BCD in November 2026. See THIRD-PARTY-NOTICES.md.
 
 import SwiftUI
 import UIKit
@@ -15,7 +16,8 @@ import UIKit
 // together. A window that appears later gets it when it becomes visible. (Tried in the simulator, 2026-10-25: the same override on
 // the UIWindowScene itself did nothing to the SwiftUI environment; on each window, and on each window's root controller, it did.)
 //
-// Nothing here runs unless `BCDFoldable.active`: BCDFoldableWatch adds nothing to the view then.
+// Native Duo navigation uses the real UIKit traits and sizes page content locally. The window
+// override is retained only for the original interface with experimental gameplay support enabled.
 
 enum BCDFoldableSceneClass {
     /// What the windows should have now: set by `follow`, applied to a window that appears afterwards.
@@ -50,11 +52,11 @@ enum BCDFoldableSceneClass {
     }
 }
 
-/// A modifier for the app's root: on the foldable iPhone with its switch on, a zero-cost UIKit view behind the content follows the
+/// A modifier for the app's root: on the foldable iPhone, a zero-cost UIKit view behind the content follows the
 /// window's width on every layout pass (the library, a game's session: the root shows one or the other). Otherwise the content as it is.
 struct BCDFoldableWatch: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
-        if BCDFoldable.active {
+        if !BCDDuoFeatures.active && BCDFoldable.active {
             content.background(BCDFoldableProbe())
         } else {
             content
@@ -85,5 +87,31 @@ final class BCDFoldableProbeView: UIView {
         super.layoutSubviews()
         guard let window, let scene = window.windowScene else { return }
         BCDFoldableSceneClass.follow(scene: scene, width: Double(window.bounds.width))
+    }
+}
+
+/// The touchpad below the fold (BCDTabletopTouchpad, BCDFoldable.swift; 2026-11-20): a faint surface where the pad is, under the
+/// on-screen controls, so that the screen below the fold reads as a touchpad in the tabletop pose. It takes no touch: the game view
+/// underneath handles them (MetalBackedView.padBegins). `area` is the region below the fold, `screen` the controls window's size.
+struct BCDTabletopTouchpadSurface: View {
+    let area: CGRect
+    let screen: CGSize
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .fill(Color.white.opacity(0.045))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+            .overlay(alignment: .bottom) {
+                Text("Touchpad")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.32))
+                    .padding(.bottom, 10)
+            }
+            .padding(12)
+            .frame(width: area.width, height: area.height)
+            .offset(x: area.minX, y: area.minY)
+            .frame(width: screen.width, height: screen.height, alignment: .topLeading)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
