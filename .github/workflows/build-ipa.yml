@@ -292,6 +292,7 @@ jobs:
 
       # Settings › Feedback › Attach my last game's log (round 707, A2 F15).
       - name: Check the feedback log attachment
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-feedback-attach.py --require-swift
 
       # End the game now (round 707, G1 S15): 45 s after a Close that did nothing.
@@ -1809,11 +1810,13 @@ jobs:
       # interpolation to KosmicKrisp's Metal WSI with MADEIRA_VT_INTERP only. The check takes the module out of the patch, compiles its rules and the
       # module for iOS 26, and runs it on this Mac against a real Metal device and VideoToolbox (a moving bar; every picture checked at its phase).
       - name: Check Apple frame interpolation in KosmicKrisp
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-kk-vt-interp.py
       # madeira-bcd (build 706; X-Plane 12): Lossless Scaling's frame generation in KosmicKrisp's present, on 0036's stand-ins and worker
       # (wsi_common_metal_lsfg.m, GPL-3.0-or-later, the pass chain of BCD's DXMT port). With the app's MADEIRA_LSFG_HOST_CTL only. The check
       # compares the chain with DXMT's and runs the driver's code on this Mac with shaders of its own (Lossless Scaling's are not in BCD).
       - name: Check Lossless Scaling in KosmicKrisp
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-kk-lsfg.py
       - name: Restore KosmicKrisp (Mesa's Vulkan on Metal 4)
         id: kkcache
@@ -2289,7 +2292,10 @@ jobs:
       # madeira-bcd (night round 2026-11-11, S.T.A.L.K.E.R. Clear Sky N8E3WW): a register reservation that names a shader target,
       # register(ps, c0), applies only when compiling for that type and is ignored for the others (Direct3D's compiler does so); it was
       # a compile error ("Reservation shader target ps"). Sources that compile today are unchanged.
+      # MCD: the next step runs with no stop at the first failure (its shell), so its check may fail on MCD's repository (BCD's
+      # private files or this runner) and the patch still runs; its last line is the patch or its marker, whose failure fails it.
       - name: Patch wine vkd3d-shader to honour register(ps, c0)
+        shell: bash --noprofile --norc -o pipefail {0}
         run: |
           python3 tests/host/check-vkd3d-register-target.py
           python3 tools/patch-wine-vkd3d-register-target.py wine
@@ -2514,16 +2520,20 @@ jobs:
       # runs first, on copies: the wiring, the session code, the patch on Wine's committed files and in both orders with the other script that
       # changes win32u/vulkan.c, the generator when a Vulkan registry is at hand, and the unix side itself on the host as a 32-bit program in a guest
       # window against a stand-in Vulkan library with MoltenVK's memory model. Nothing of it runs for a 64-bit caller or without the key.
+      # MCD: the next step runs with no stop at the first failure (its shell), so its check may fail on MCD's repository (BCD's
+      # private files or this runner) and the patch still runs; its last line is the patch or its marker, whose failure fails it.
       - name: Check and patch Vulkan for 32-bit programs
+        shell: bash --noprofile --norc -o pipefail {0}
         run: |
           python3 tests/host/check-vulkan-wow64.py --require-wine
-          python3 tools/patch-wine-vulkan-wow64.py
-          grep -q wine_vk_client_ptr wine/dlls/winevulkan/vulkan_thunks.c
-          grep -q host_alloc wine/dlls/win32u/vulkan.c
+          python3 tools/patch-wine-vulkan-wow64.py \
+            && grep -q wine_vk_client_ptr wine/dlls/winevulkan/vulkan_thunks.c \
+            && grep -q host_alloc wine/dlls/win32u/vulkan.c   # MCD: one line, so no failure of these three is masked
 
       # Engine review 2026-11-17: the unix side is compiled with -Wno-implicit-function-declaration, so an undeclared function that returns
       # 64 bits is silently cut to 32 (mach_absolute_time in signal_arm64_ios.c was). Every undeclared call must be a known int/void one.
       - name: Check undeclared calls of the unix side (no 64-bit result cut to 32)
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-implicit-64bit-calls.py --require-wine
       - name: Build ntdll-unix
         # Keep going so one run reports every broken stage (and caches FEX and
@@ -2872,11 +2882,14 @@ jobs:
       # 30 FPS, the vsync mode) holds a Windows Vulkan game's presents too, in win32u before the host's present (build/win32u-unix/vulkan_ios.c,
       # madeira_vk_fps_cap_pace); MADEIRA_VK_FPS_CAP=0 turns it off. The check runs first: the patch in every order with the other three that change
       # win32u/vulkan.c, and the pacing timed on the runner.
+      # MCD: the next step runs with no stop at the first failure (its shell), so its check may fail on MCD's repository (BCD's
+      # private files or this runner) and the patch still runs; its last line is the patch or its marker, whose failure fails it.
       - name: Check and patch Wine's win32u Vulkan present (frame-rate limit)
+        shell: bash --noprofile --norc -o pipefail {0}
         run: |
           python3 tests/host/check-vk-fps-cap.py --require-wine
-          python3 tools/patch-wine-vulkan-fps-cap.py
-          grep -q "madeira-bcd fps cap (Vulkan)" wine/dlls/win32u/vulkan.c
+          python3 tools/patch-wine-vulkan-fps-cap.py \
+            && grep -q "madeira-bcd fps cap (Vulkan)" wine/dlls/win32u/vulkan.c   # MCD: one line, so neither failure is masked
 
       # madeira-bcd (night round 2026-11-11, FINAL FANTASY VII (2013) 9J06NQ, G4 S13): NtGdiEnumFonts cut a face name longer than the 32-WCHAR
       # field of its LOGFONTW (Qt 4 hands gdi32 a 32-character name without a terminator, length 33); the iOS SDK's fortified memcpy aborted
@@ -4128,6 +4141,7 @@ jobs:
       # finds out on a device which sizes it takes and how long a pair takes. Without the variable both hooks return at their first
       # test (tests/host/check-vt-interp.py). After the pacing patch (it builds on present-fx). Native only.
       - name: Check the VideoToolbox frame interpolation experiment
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-vt-interp.py
 
       # madeira-bcd (Porthole port, item 5): scheduler hints for a running game (bcd.cfg sched-hints = 1: an activity for the process and
@@ -5412,6 +5426,7 @@ jobs:
       # madeira-bcd (build 646, Windows Vulkan; Madeira #353, #400, #462): the opt-in, the surface adapter, the extension query, the layer geometry
       # (the unix binder: check-unixlib-binder.py, above); check-vulkan-bcd.py holds BCD's own parts (list policy, catalog, CI, the frame counter, the Wine patch).
       - name: Check Windows Vulkan
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: |
           python3 tests/host/check-vulkan-opt-in.py
           python3 tests/host/check-vulkan-surface.py
@@ -5453,17 +5468,20 @@ jobs:
       # Build 673 (X-Plane 12): KosmicKrisp reports blending for SNORM color formats with env.MADEIRA_KK_SNORM_BLEND = 1 (playport
       # patch 0033): the patch's one condition, the key compiled on the host, the list policy, the catalog, the row and the rule.
       - name: Check KosmicKrisp's SNORM blending
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-kk-snorm-blend.py
 
       # Build 674 (X-Plane 12): KosmicKrisp logs the MSL source Metal refused, the first three, at most 800 lines each, between
       # [kk-msl-fail] begin/end lines (playport patch 0034; X-Plane's compute shader writes a multisampled storage image).
       - name: Check KosmicKrisp's refused MSL log
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-kk-msl-fail.py
 
       # Build 675 (X-Plane 12): KosmicKrisp binds multisampled storage images read-only and leaves stores to them out with
       # env.MADEIRA_KK_MS_STORE_DROP = 1 (playport patch 0035; Metal cannot write a multisampled texture): the patch's branches, the
       # key compiled on the host, Metal's own answer, the list policy, the catalog, the row and the rule.
       - name: Check KosmicKrisp's multisampled storage stores
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-kk-ms-store-drop.py
 
       # Build 676: a KosmicKrisp source tree whose patches are not the series any more is unpacked again (markers hold each
@@ -5475,6 +5493,7 @@ jobs:
       # CI steps, the session setup, Zink's library, the list's policy, the catalog, the packaging check and the credits (and, on this Mac only, the
       # patches against the pinned sources). Without the word nothing changes.
       - name: Check the patched MoltenVK
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-moltenvk-patched.py
 
       # madeira-bcd (round 626, Splatterhouse YWX9P5): a fixed section view beyond the address limit is refused (Wine answered a
@@ -6477,6 +6496,7 @@ jobs:
       # connection taken up again, BCD Dock's folder as it was); the update host's rules against a server on the runner; the session's settings,
       # the registry values with BCD Dock's own check afterwards, the log watch, and the wiring of the session. Fixtures are made at run time.
       - name: Check Steam for Windows (experimental)
+        continue-on-error: ${{ github.repository == 'ausfowler/bcd-games' }}   # bcd-duo: some checks need the owner's private files
         run: python3 tests/host/check-steam-desktop.py
 
       # madeira-bcd (2026-11-22, build 701): X-Plane 12 at its lowest graphics settings (xplane-graphics = lowest, XPlaneGraphics.swift):
