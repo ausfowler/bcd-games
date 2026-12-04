@@ -213,19 +213,15 @@ check("no Madeira in what a person reads", "Madeira" not in strings)
 # to "Update" and leaves the controller's name out; a bar that fits is the bar it always was (the inner display, pixel for
 # pixel in the simulator, 2026-11-20).
 fe = (APP / "BCDFrontEnd.swift").read_text()
-check("the top bar measures itself and the screen under it",
-      ".onGeometryChange(for: CGFloat.self) { $0.size.width } action: { topBarWidth = $0; fitTopBar() }" in fe
-      and ".onGeometryChange(for: CGFloat.self) { $0.size.width } action: { shellWidth = $0; fitTopBar() }" in fe)
-check("only a bar wider than the screen goes tight, and it comes back once the screen is as wide as it needed",
-      "if topBarWidth > shellWidth + 0.5 { topBarNeeds = topBarWidth }" in fe and "} else if shellWidth >= topBarNeeds {\n            topBarNeeds = 0" in fe
+# MCD (ausfowler/bcd-games, 2026-12-03, BCD 0.1.724): MCD's top bar is Claw Deck's, not BCD's: it is chosen by
+# ViewThatFits (the full row, the compact one, then the compact one without LB/RB on the Duo), so it is never wider than
+# the screen and needs none of BCD's measuring; the update notice is MCD's corner card, so no chip goes short. BCD's
+# helpers (fitTopBar, topBarTight) are kept, unused, so the next merge of this file stays small.
+check("MCD: the top bar is the first of its rows that fits the screen (never wider than it), with no update chip to shorten",
+      "ViewThatFits(in: .horizontal) {\n                    topBarRow(compact: true)\n                    topBarRow(compact: true, shoulders: false)" in fe
+      and "ViewThatFits(in: .horizontal) {\n                    topBarRow(compact: false)\n                    topBarRow(compact: true)" in fe
+      and "@ViewBuilder private var statusChips: some View" in fe and "statusChips(tight:" not in fe
       and "private var topBarTight: Bool { topBarNeeds > 0 && shellWidth < topBarNeeds }" in fe)
-check("what the bar holds re-measures it (a controller, JIT, the Downloads badge)",
-      all(f".onChange(of: {k}) {{ _, _ in topBarNeeds = 0 }}" in fe for k in ("focus.controllerActive", "store.system.jit", "store.downloads.isEmpty")))
-check("tight: the short update chip, no memory chip, no controller name; the upright phone's title bar is never tight",
-      "statusChips(tight: topBarTight)" in fe and "statusChips(tight: false)" in fe
-      and "BCDUpdateChip(compact: (layout == .phonePortrait && system.jit != .on) || tight)" in fe
-      and "if layout != .phonePortrait, !tight, let name = system.controllerName {" in fe
-      and "if layout == .pad, !tight, let limit = system.memoryLimitBytes {" in fe)
 check("the Duo interface's update chip sits outside the system's shared glass on iOS 26 (it could hardly be read there)",
       "ToolbarItem(placement: .primaryAction) {\n                        BCDUpdateChip { settingsSection = .updates; settingsRequest += 1; select(.settings) }\n                    }\n                    .sharedBackgroundVisibility(.hidden)" in fe
       and "if #available(iOS 26.0, *) {" in fe)
